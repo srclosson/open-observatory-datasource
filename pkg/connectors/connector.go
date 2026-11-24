@@ -2,69 +2,81 @@ package connectors
 
 import (
 	"context"
+	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 )
 
-// ConnectorMetadata holds the metadata for a connector.
-type ConnectorMetadata struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	DocsURL     string `json:"docsURL"`
-	Defaults    ConnectorConfig `json:"defaults"`
-}
+// MeasurementSemantics represents the data semantics assigned to a connector.
+type MeasurementSemantics string
 
-// ConnectorConfig holds the default configuration values for a connector.
-type ConnectorConfig struct {
-	CacheTTL     int    `json:"cache_ttl"`
-	RateLimit    int    `json:"rate_limit"`
-	Timeout      int    `json:"timeout"`
-	APIKey       string `json:"apiKey"`
-}
+const (
+	SemanticsGauge        MeasurementSemantics = "gauge"
+	SemanticsCounter      MeasurementSemantics = "counter"
+	SemanticsEvent        MeasurementSemantics = "event"
+	SemanticsGeoPoint     MeasurementSemantics = "geo_point"
+	SemanticsDistribution MeasurementSemantics = "distribution"
+)
 
-// Health represents the result of a health check.
+// Health summarizes a connector health status.
 type Health struct {
-	Status  string `json:"status"`
-	Message string `json:"message"`
+	Status, Message string
 }
 
-// QueryParams represents the parameters for a connector query.
-type QueryParams struct {
-	ConnectorID  string
-	Parameters   map[string]string
-	TimeRange    *TimeRange
+// Parameter describes a data source parameter.
+type Parameter struct {
+	Name             string
+	Description      string
+	Type             string // "string" | "number" | "bool" | "enum"
+	Default          string
+	Options          []string
+	SupportsVariable bool
 }
 
-// TimeRange represents a Grafana time range.
-type TimeRange struct {
-	From int64
-	To   int64
-}
-
-// SeriesInfo holds information about a series discovered via DiscoverSeries.
+// SeriesInfo holds metadata about a returned series.
 type SeriesInfo struct {
-	ID      string
-	Labels  map[string]string
-	Options []string
+	Name   string
+	Labels map[string]string
 }
 
-// PanelHint represents a recommendation for a Grafana panel type.
+// Interval carries Grafana's query interval ($__interval).
+// (Ruling: SDK has no data.Interval; local type stands in.)
+type Interval struct{ Duration time.Duration }
+
+// QueryParams contains the arguments for a Query.
+type QueryParams struct {
+	ConnectorID string
+	Params      map[string]string
+	TimeRange   data.TimeRange
+	Interval    Interval
+}
+
+// ConnectorConfig holds configuration, exposing only secure JSON data.
+type ConnectorConfig struct{ SecureJSONData map[string]string }
+
+// PanelHint is a recommendation for a Grafana panel.
 type PanelHint struct {
 	PanelID     string
 	FieldConfig map[string]interface{}
-	Reason    string
+	Reason      string
 }
 
-// Parameter represents a typed parameter with a default value and $var note.
-type Parameter struct {
-	Name        string
-	Label       string
-	Description string
-	Default     string
-	IsTemplate  bool // whether the parameter supports $var substitution
+// ConnectorMetadata describes the public properties of a connector.
+type ConnectorMetadata struct {
+	ID              string
+	Name            string
+	Description     string
+	DocsURL         string
+	Unit            string
+	Semantics       MeasurementSemantics
+	Frequency       string
+	CuriosityPrompt string
+	CacheTTL        time.Duration
+	RateLimit       float64 // requests/second
+	Timeout         time.Duration
 }
 
-// Connector is the interface that all data source connectors must implement.
+// Connector is the interface all connectors must implement.
 type Connector interface {
 	ID() string
 	Metadata() ConnectorMetadata
@@ -72,41 +84,6 @@ type Connector interface {
 	HealthCheck(ctx context.Context) (Health, error)
 	DiscoverParameters(ctx context.Context) []Parameter
 	DiscoverSeries(ctx context.Context, p QueryParams) ([]SeriesInfo, error)
-	Query(ctx context.Context, q QueryParams) ([]*data.Frame, error)
+	Query(ctx context.Context, p QueryParams, cfg ConnectorConfig) ([]*data.Frame, error)
 	RecommendPanels(frames []*data.Frame) []PanelHint
-}
-
-// ConnectorManager defines the minimal interface needed for the registry
-// to manage connector lifecycle. The full registry interface lives in registry.go.
-type ConnectorManager interface {
-	Register(c Connector)
-	Get(id string) (Connector, error)
-	All() []Connector
-}
-
-// NewConnector creates a new connector instance from a declarative definition.
-func NewConnector(def *ConnectorDefinition) Connector {
-	// Implementation will be provided in Task 6
-	return nil
-}
-
-// ConnectorDefinition represents a declarative YAML connector definition.
-type ConnectorDefinition struct {
-	ID          string            `yaml:"id"`
-	Name        string            `yaml:"name"`
-	BaseURL     string            `yaml:"base_url"`
-	Method      string            `yaml:"method"`
-	Path        string            `yaml:"path"`
-	Response    ConnectorResponse `yaml:"response"`
-	Metadata    ConnectorMetadata `yaml:"metadata"`
-}
-
-// ConnectorResponse defines how to extract data from the response.
-type ConnectorResponse struct {
-	Format         string `yaml:"format"`
-	ListPath       string `yaml:"list_path"`
-	Timestamp      string `yaml:"timestamp"`
-	Value          string `yaml:"value"`
-	Labels         string `yaml:"labels"`
-	LabelSeparator string `yaml:"label_separator"`
 }

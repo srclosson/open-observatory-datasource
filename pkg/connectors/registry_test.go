@@ -5,89 +5,66 @@ import (
 	"testing"
 
 	"github.com/grafana/grafana-plugin-sdk-go/data"
+	"github.com/stretchr/testify/require"
 )
 
-type mockConnector struct {
+type fakeConnector struct {
 	id string
 }
 
-func (m mockConnector) ID() string { return m.id }
-func (m mockConnector) Metadata() ConnectorMetadata {
-	return ConnectorMetadata{}
+func (m fakeConnector) ID() string { return m.id }
+func (m fakeConnector) Metadata() ConnectorMetadata {
+	return ConnectorMetadata{
+		ID:       m.id,
+		Name:     m.id,
+		Semantics: SemanticsGauge,
+		Frequency: "",
+		CacheTTL:  0,
+		RateLimit: 0,
+		Timeout:   0,
+	}
 }
-func (m mockConnector) ValidateConfig(cfg ConnectorConfig) error { return nil }
-func (m mockConnector) HealthCheck(ctx context.Context) (Health, error) {
+func (m fakeConnector) ValidateConfig(cfg ConnectorConfig) error { return nil }
+func (m fakeConnector) HealthCheck(ctx context.Context) (Health, error) {
 	return Health{}, nil
 }
-func (m mockConnector) DiscoverParameters(ctx context.Context) []Parameter { return nil }
-func (m mockConnector) DiscoverSeries(ctx context.Context, p QueryParams) ([]SeriesInfo, error) {
+func (m fakeConnector) DiscoverParameters(ctx context.Context) []Parameter { return nil }
+func (m fakeConnector) DiscoverSeries(ctx context.Context, p QueryParams) ([]SeriesInfo, error) {
 	return nil, nil
 }
-func (m mockConnector) Query(ctx context.Context, q QueryParams) ([]*data.Frame, error) {
+func (m fakeConnector) Query(ctx context.Context, q QueryParams, cfg ConnectorConfig) ([]*data.Frame, error) {
 	return nil, nil
 }
-func (m mockConnector) RecommendPanels(frames []*data.Frame) []PanelHint { return nil }
+func (m fakeConnector) RecommendPanels(frames []*data.Frame) []PanelHint { return nil }
 
-func TestRegistry_RegisterAndGet(t *testing.T) {
-	r := NewRegistry()
-
-	c := mockConnector{id: "test-connector"}
-	r.Register(c)
-
-	got, err := r.Get("test-connector")
-	if err != nil {
-		t.Fatalf("unexpected error getting connector: %v", err)
-	}
-	if got.ID() != "test-connector" {
-		t.Fatalf("expected connector ID 'test-connector', got '%s'", got.ID())
-	}
+func TestRegisterAndGet(t *testing.T) {
+	Reset()
+	Register(fakeConnector{id: "a"})
+	c, ok := Get("a")
+	require.True(t, ok)
+	require.Equal(t, "a", c.ID())
+	_, ok = Get("missing")
+	require.False(t, ok)
 }
 
-func TestRegistry_GetNotFound(t *testing.T) {
-	r := NewRegistry()
-	_, err := r.Get("nonexistent")
-	if err == nil {
-		t.Fatal("expected ErrConnectorNotFound, got nil")
-	}
-	if err != ErrConnectorNotFound {
-		t.Fatalf("expected ErrConnectorNotFound, got %v", err)
-	}
+func TestRegisterDuplicatePanics(t *testing.T) {
+	Reset()
+	Register(fakeConnector{id: "a"})
+	require.PanicsWithError(t, "duplicate connector id \"a\" (already registered by \"a\")",
+		func() { Register(fakeConnector{id: "a"}) })
 }
 
-func TestRegistry_All(t *testing.T) {
-	r := NewRegistry()
-
-	r.Register(mockConnector{id: "a"})
-	r.Register(mockConnector{id: "b"})
-	r.Register(mockConnector{id: "c"})
-
-	all := r.All()
-	if len(all) != 3 {
-		t.Fatalf("expected 3 connectors, got %d", len(all))
-	}
-	ids := make(map[string]bool)
-	for _, c := range all {
-		ids[c.ID()] = true
-	}
-	if !ids["a"] || !ids["b"] || !ids["c"] {
-		t.Fatal("missing expected connector IDs")
-	}
+func TestAllSorted(t *testing.T) {
+	Reset()
+	Register(fakeConnector{id: "b"})
+	Register(fakeConnector{id: "a"})
+	require.Equal(t, []string{"a", "b"}, idsOf(All()))
 }
 
-func TestRegistry_DuplicateIDPanic(t *testing.T) {
-	r := NewRegistry()
-
-	r.Register(mockConnector{id: "dup"})
-	func() {
-		defer func() {
-			if r := recover(); r == nil {
-				t.Fatal("expected panic on duplicate ID")
-			}
-		}()
-		r.Register(mockConnector{id: "dup"})
-	}()
-}
-
-func TestConnectorManager_Interface(t *testing.T) {
-	var _ ConnectorManager = (*registry)(nil)
+func idsOf(connectors []Connector) []string {
+	ids := make([]string, len(connectors))
+	for i, c := range connectors {
+		ids[i] = c.ID()
+	}
+	return ids
 }

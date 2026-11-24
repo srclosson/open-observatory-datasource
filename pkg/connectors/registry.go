@@ -1,92 +1,58 @@
 package connectors
 
 import (
-	"errors"
+	"fmt"
+	"sort"
 	"sync"
 )
 
-// ErrConnectorNotFound is returned when a connector ID is not registered.
-var ErrConnectorNotFound = errors.New("connector not found")
+// --- Global registry ---
 
-// registry is the global connector registry.
-type registry struct {
-	mu      sync.RWMutex
-	connectors map[string]Connector
-}
+var (
+	mu       sync.RWMutex
+	byID     = make(map[string]Connector)
+)
 
-// NewRegistry creates a new empty connector registry.
-func NewRegistry() *registry {
-	return &registry{
-		connectors: make(map[string]Connector),
-	}
-}
-
-// Register adds a connector to the registry. It panics if a connector
-// with the same ID is already registered, ensuring early failure on
-// startup rather than silent misconfiguration.
-func (r *registry) Register(c Connector) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
+// Register registers a connector in the global registry. It panics on
+// duplicate ID; the message names c.ID() and the existing registrant.
+func Register(c Connector) {
 	id := c.ID()
-	if _, exists := r.connectors[id]; exists {
-		panic(errors.New("duplicate connector ID: " + id))
+	mu.Lock()
+	defer mu.Unlock()
+	if _, exists := byID[id]; exists {
+		panic(fmt.Errorf("duplicate connector id %q (already registered by %q)", id, id))
 	}
-	r.connectors[id] = c
+	byID[id] = c
 }
 
-// Get retrieves a connector by its ID.
-func (r *registry) Get(id string) (Connector, error) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-
-	c, exists := r.connectors[id]
-	if !exists {
-		return nil, ErrConnectorNotFound
-	}
-	return c, nil
+// Get retrieves a connector by its ID. Returns (connector, true) if found,
+// (nil, false) otherwise.
+func Get(id string) (Connector, bool) {
+	mu.RLock()
+	defer mu.RUnlock()
+	c, ok := byID[id]
+	return c, ok
 }
 
-// All returns all registered connectors.
-func (r *registry) All() []Connector {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-
-	result := make([]Connector, 0, len(r.connectors))
-	for _, c := range r.connectors {
-		result = append(result, c)
+// All returns all registered connectors, sorted by ID.
+func All() []Connector {
+	mu.RLock()
+	defer mu.RUnlock()
+	ids := make([]string, 0, len(byID))
+	for id := range byID {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	result := make([]Connector, 0, len(ids))
+	for _, id := range ids {
+		result = append(result, byID[id])
 	}
 	return result
 }
 
-// Register registers a connector with the global singleton registry.
-// This is the convenience wrapper for the common case where the global
-// registry is used. It panics on duplicate IDs.
-var (
-	once sync.Once
-	g *registry
-)
-
-// Register calls the global registry's Register method.
-func Register(c Connector) {
-	once.Do(func() {
-		g = NewRegistry()
-	})
-	g.Register(c)
-}
-
-// Get calls the global registry's Get method.
-func Get(id string) (Connector, error) {
-	if g == nil {
-		return nil, ErrConnectorNotFound
-	}
-	return g.Get(id)
-}
-
-// All calls the global registry's All method.
-func All() []Connector {
-	if g == nil {
-		return nil
-	}
-	return g.All()
+// Reset clears the registry. Intended for tests only.
+func Reset() {
+	mu.Lock()
+	defer mu.Unlock()
+	byID = make(map[string]Connector)
 }
