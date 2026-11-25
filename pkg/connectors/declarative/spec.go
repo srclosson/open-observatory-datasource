@@ -146,10 +146,10 @@ func (s *Spec) Validate() error {
 
 // macroTokenRe is the set of template tokens Expand (Task 5) accepts.
 // Unknown $ tokens are validation errors.
-var macroTokenRe = regexp.MustCompile(`\$\{[a-zA-Z_][a-zA-Z0-9_]*\}|\$__(?:from|to)(?:::[A-Za-z0-9' -]+)?|\$__interval`)
+var macroTokenRe = regexp.MustCompile(`\$\{[a-zA-Z_][a-zA-Z0-9_]*\}|\$__(?:from|to)(?::[A-Za-z0-9' -]+)?|\$__interval`)
 
 // validateMacros rejects any $ token that is not ${name},
-// $__from[::fmt], $__to[::fmt], or $__interval.
+// $__from[:fmt], $__to[:fmt], or $__interval.
 func validateMacros(tmpl string) error {
 	i := 0
 	for {
