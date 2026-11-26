@@ -1,0 +1,49 @@
+id: wikipedia-pageviews
+name: Wikipedia Pageviews
+description: Wikipedia page view statistics
+base_url: https://wikimedia.org/api/rest_v1/metrics/pageviews
+request:
+  method: GET
+  path: /per-article/${project}/${access}/${agent}/${article}/${granularity}/$__from:yyyyMMddHH/$__to:yyyyMMddHH
+response:
+  format: json
+  list: items[*]
+  timestamp:
+    path: timestamp
+    format: yyyyMMddHH
+  value:
+    path: views
+metadata:
+  semantics: counter
+  frequency: daily
+  unit: short
+parameters:
+  - name: project
+    type: enum
+    default: en.wikipedia
+    options: [en.wikipedia, de.wikipedia, fr.wikipedia]
+    description: Wikipedia project
+  - name: access
+    type: enum
+    default: all-access
+    options: [all-access, desktop, mobile-app, mobile-web]
+    description: Access type
+  - name: agent
+    type: enum
+    default: all-agents
+    options: [all-agents, automated, spider, user]
+    description: Agent type
+  - name: article
+    type: string
+    default: Main_Page
+    description: Article title (e.g. Main_Page, Google)
+  - name: granularity
+    type: enum
+    default: daily
+    options: [daily, hourly]
+    description: View granularity
+panels:
+  - panel: timeseries
+    reason: Wikipedia page views over time
+  - panel: stat
+    reason: Current page views

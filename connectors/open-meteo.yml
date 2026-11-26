@@ -1,0 +1,38 @@
+id: open-meteo
+name: Open-Meteo
+description: Weather forecast data for a location
+base_url: https://api.open-meteo.com/v1
+request:
+  method: GET
+  path: /forecast
+  params:
+    latitude: "${latitude}"
+    longitude: "${longitude}"
+    daily: "temperature_2m_max"
+    start_date: "$__from:yyyy-MM-dd"
+    end_date: "$__to:yyyy-MM-dd"
+response:
+  format: json
+  timestamp:
+    path: daily.time[*]
+    format: date
+  value:
+    path: daily.temperature_2m_max[*]
+metadata:
+  semantics: gauge
+  frequency: daily
+  unit: celsius
+parameters:
+  - name: latitude
+    type: number
+    default: 48.8566
+    description: Latitude of the location
+  - name: longitude
+    type: number
+    default: 2.3522
+    description: Longitude of the location
+panels:
+  - panel: timeseries
+    reason: Daily high temperature over the selected range
+  - panel: stat
+    reason: Current day's high temperature

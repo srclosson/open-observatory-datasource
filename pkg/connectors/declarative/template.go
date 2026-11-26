@@ -11,7 +11,7 @@ import (
 
 // Expand substitutes ${name} from params and macros $__from[:fmt], $__to[:fmt],
 // and $__interval. Default time format RFC3339; fmt supports yyyy-MM-dd, yyyy-MM-dd'T'HH:mm:ss,
-// yyyy-MM-dd HH:mm:ss, epoch, epoch-ms. Unknown $tokens are a validation error.
+// yyyy-MM-dd HH:mm:ss, epoch, epoch-ms, yyyyMMddHH. Unknown $tokens are a validation error.
 func Expand(tmpl string, params map[string]string, tr data.TimeRange, interval connectors.Interval) (string, error) {
 	var err error
 	result := macroTokenRe.ReplaceAllStringFunc(tmpl, func(match string) string {
@@ -85,6 +85,8 @@ func formatTime(t time.Time, format string) (string, error) {
 		return fmt.Sprintf("%d", t.Unix()), nil
 	case "epoch-ms":
 		return fmt.Sprintf("%d", t.UnixMilli()), nil
+	case "yyyyMMddHH":
+		return t.Format("2006010215"), nil
 	default:
 		return "", fmt.Errorf("unknown time format: %s", format)
 	}

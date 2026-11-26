@@ -16,13 +16,22 @@ var (
 // Register registers a connector in the global registry. It panics on
 // duplicate ID; the message names c.ID() and the existing registrant.
 func Register(c Connector) {
+	if err := RegisterErr(c); err != nil {
+		panic(err)
+	}
+}
+
+// RegisterErr registers a connector in the global registry. It returns an error if
+// the ID is already registered.
+func RegisterErr(c Connector) error {
 	id := c.ID()
 	mu.Lock()
 	defer mu.Unlock()
-	if _, exists := byID[id]; exists {
-		panic(fmt.Errorf("duplicate connector id %q (already registered by %q)", id, id))
+	if existing, exists := byID[id]; exists {
+		return fmt.Errorf("duplicate connector id %q (already registered by %q)", id, existing.ID())
 	}
 	byID[id] = c
+	return nil
 }
 
 // Get retrieves a connector by its ID. Returns (connector, true) if found,

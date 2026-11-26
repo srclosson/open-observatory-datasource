@@ -43,14 +43,61 @@ func checkSpec(spec *Spec) error {
 // normalizeRows extracts parallel rows of timestamps, values, and labels from
 // doc and groups them into one frame per distinct label combination.
 func normalizeRows(spec *Spec, doc interface{}) ([]*data.Frame, error) {
-	timeVals, err := extractRows(doc, spec.Response.Timestamp.Path)
-	if err != nil {
-		return nil, fmt.Errorf("timestamp %q: %w", spec.Response.Timestamp.Path, err)
+	// When a List path is specified, extract the array of row objects first,
+	// then resolve timestamp/value/label paths against each row.
+	var rows []interface{}
+	var err error
+	if spec.Response.List != "" {
+		rows, err = extractRows(doc, spec.Response.List)
+		if err != nil {
+			return nil, fmt.Errorf("list path %q: %w", spec.Response.List, err)
+		}
+		if len(rows) == 0 {
+			return nil, fmt.Errorf("list path %q matched no elements", spec.Response.List)
+		}
+		// For row-object mode, resolve timestamp/value/label paths against each row.
+		// We need to extract from each row individually, building up the value lists
+		// by iterating over the row objects.
+	} else {
+		rows = []interface{}{doc}
 	}
-	valueVals, err := extractRows(doc, spec.Response.Value.Path)
-	if err != nil {
-		return nil, fmt.Errorf("value %q: %w", spec.Response.Value.Path, err)
+
+	// Extract timestamp values from each row.
+	var timeVals []interface{}
+	if spec.Response.List != "" {
+		// Row-object mode: extract timestamp path against each row.
+		for _, row := range rows {
+			vals, err := extractRows(row, spec.Response.Timestamp.Path)
+			if err != nil {
+				return nil, fmt.Errorf("timestamp %q against row: %w", spec.Response.Timestamp.Path, err)
+			}
+			timeVals = append(timeVals, vals...)
+		}
+	} else {
+		timeVals, err = extractRows(doc, spec.Response.Timestamp.Path)
+		if err != nil {
+			return nil, fmt.Errorf("timestamp %q: %w", spec.Response.Timestamp.Path, err)
+		}
 	}
+
+	// Extract value values from each row.
+	var valueVals []interface{}
+	if spec.Response.List != "" {
+		// Row-object mode: extract value path against each row.
+		for _, row := range rows {
+			vals, err := extractRows(row, spec.Response.Value.Path)
+			if err != nil {
+				return nil, fmt.Errorf("value %q against row: %w", spec.Response.Value.Path, err)
+			}
+			valueVals = append(valueVals, vals...)
+		}
+	} else {
+		valueVals, err = extractRows(doc, spec.Response.Value.Path)
+		if err != nil {
+			return nil, fmt.Errorf("value %q: %w", spec.Response.Value.Path, err)
+		}
+	}
+
 	if len(timeVals) != len(valueVals) {
 		return nil, fmt.Errorf("timestamp and value paths must align: %d vs %d rows", len(timeVals), len(valueVals))
 	}
@@ -67,14 +114,25 @@ func normalizeRows(spec *Spec, doc interface{}) ([]*data.Frame, error) {
 
 	labelVals := make([][]interface{}, len(labelNames))
 	for i, name := range labelNames {
-		rows, err := extractRows(doc, spec.Response.Labels[name].Path)
-		if err != nil {
-			return nil, fmt.Errorf("label %q: %w", name, err)
+		if spec.Response.List != "" {
+			// Row-object mode: extract label path against each row.
+			for _, row := range rows {
+				rowsLabels, err := extractRows(row, spec.Response.Labels[name].Path)
+				if err != nil {
+					return nil, fmt.Errorf("label %q against row: %w", name, err)
+				}
+				labelVals[i] = append(labelVals[i], rowsLabels...)
+			}
+		} else {
+			rows, err := extractRows(doc, spec.Response.Labels[name].Path)
+			if err != nil {
+				return nil, fmt.Errorf("label %q: %w", name, err)
+			}
+			if len(rows) != n {
+				return nil, fmt.Errorf("label %q and value paths must align: %d vs %d rows", name, len(rows), n)
+			}
+			labelVals[i] = rows
 		}
-		if len(rows) != n {
-			return nil, fmt.Errorf("label %q and value paths must align: %d vs %d rows", name, len(rows), n)
-		}
-		labelVals[i] = rows
 	}
 
 	// Group row indices by their label combination, keeping first-seen order.
@@ -126,7 +184,7 @@ func normalizeRows(spec *Spec, doc interface{}) ([]*data.Frame, error) {
 			labels[name] = fmt.Sprintf("%v", labelVals[j][idxs[0]])
 		}
 
-		frames = append(frames, data.NewFrame("default",
+		frames = append(frames, data.NewFrame(spec.Name,
 			data.NewField("Time", labels, times),
 			data.NewField("Value", labels, coerceValues(vals)),
 		))

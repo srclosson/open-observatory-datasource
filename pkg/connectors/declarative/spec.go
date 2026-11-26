@@ -45,6 +45,7 @@ type RequestSpec struct {
 
 type ResponseSpec struct {
 	Format    string               `yaml:"format"` // "json" | "csv" | "geojson"
+	List      string               `yaml:"list"`   // optional list path (e.g. items[*])
 	Timestamp FieldSpec            `yaml:"timestamp"`
 	Value     FieldSpec            `yaml:"value"`
 	Labels    map[string]FieldSpec `yaml:"labels"` // labelName -> extraction
@@ -52,7 +53,7 @@ type ResponseSpec struct {
 
 type FieldSpec struct {
 	Path   string `yaml:"path"`
-	Format string `yaml:"format"` // timestamps only: "epoch"|"epoch-ms"|"date-iso"|"date"
+	Format string `yaml:"format"` // timestamps only: "date-iso"|"date"|"epoch"|"epoch-ms"|"yyyyMMddHH"
 }
 
 type MetadataSpec struct {
@@ -210,10 +211,11 @@ func (s *Spec) ToMetadata() connectors.ConnectorMetadata {
 	}
 }
 
-// ParseTimestamp parses a value into a time. Format "epoch" is a seconds
-// float, "epoch-ms" a milliseconds float, "date-iso" RFC3339, "date"
-// YYYY-MM-DD (UTC midnight). With no format it tries date-iso, epoch,
-// epoch-ms, date in that order.
+// ParseTimestamp parses a value into a time. Format "date-iso" is RFC3339,
+// "date" YYYY-MM-DD (UTC midnight), "yyyyMMddHH" the compact 2026010215
+// (e.g. Wikimedia pageviews), "epoch" a seconds float, "epoch-ms" a
+// milliseconds float. With no format it tries date-iso, epoch, epoch-ms,
+// date in that order.
 func ParseTimestamp(v interface{}, format string) (time.Time, error) {
 	if format == "" {
 		if t, err := ParseTimestamp(v, "date-iso"); err == nil {
@@ -263,6 +265,16 @@ func ParseTimestamp(v interface{}, format string) (time.Time, error) {
 		}
 		ms := int64(f)
 		return time.Unix(ms/1000, (ms%1000)*int64(time.Millisecond)).UTC(), nil
+	case "yyyyMMddHH":
+		s, ok := v.(string)
+		if !ok {
+			return time.Time{}, fmt.Errorf("timestamp format yyyyMMddHH needs a string, got %T", v)
+		}
+		t, err := time.Parse("2006010215", s)
+		if err != nil {
+			return time.Time{}, fmt.Errorf("parse %q as yyyyMMddHH: %v", s, err)
+		}
+		return t.UTC(), nil
 	default:
 		return time.Time{}, fmt.Errorf("unknown timestamp format %q", format)
 	}
