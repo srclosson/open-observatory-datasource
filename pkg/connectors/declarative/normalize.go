@@ -227,8 +227,29 @@ func extractRows(doc interface{}, path string) ([]interface{}, error) {
 	for _, seg := range strings.Split(path, ".") {
 		expand := strings.HasSuffix(seg, "[*]")
 		name := strings.TrimSuffix(seg, "[*]")
+		indexOnly := strings.HasPrefix(seg, "[")
 		next := make([]interface{}, 0, len(nodes))
 		for _, node := range nodes {
+			if indexOnly {
+				arr, ok := node.([]interface{})
+				if !ok {
+					return nil, fmt.Errorf("path %q: cannot index %q from %T", path, seg, node)
+				}
+				if seg == "[*]" {
+					next = append(next, arr...)
+				} else {
+					inner := strings.TrimSuffix(strings.TrimPrefix(seg, "["), "]")
+					n, err := strconv.Atoi(inner)
+					if err != nil {
+						return nil, fmt.Errorf("path %q: bad index %q", path, seg)
+					}
+					if n >= len(arr) {
+						return nil, fmt.Errorf("path %q: index %d out of range (length %d)", path, n, len(arr))
+					}
+					next = append(next, arr[n])
+				}
+				continue
+			}
 			if name != "" {
 				if node == nil {
 					next = append(next, nil)

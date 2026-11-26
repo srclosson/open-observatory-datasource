@@ -44,3 +44,24 @@ func TestResolveBadGrammar(t *testing.T) {
 	_, err := declarative.Resolve(fixture(), "features[-1]")
 	require.Error(t, err)
 }
+
+func TestResolveIndexOnlySegment(t *testing.T) {
+	var d interface{}
+	require.NoError(t, json.Unmarshal([]byte(`{"rows": [[1, "a"], [2, "b"]]}`), &d))
+
+	got, err := declarative.Resolve(d, "rows[*].[0]")
+	require.NoError(t, err)
+	require.Equal(t, []interface{}{1.0, 2.0}, got)
+
+	got, err = declarative.Resolve(d, "rows[0].[1]")
+	require.NoError(t, err)
+	require.Equal(t, []interface{}{"a"}, got)
+}
+
+func TestResolveIndexOnlyOutOfRange(t *testing.T) {
+	var d interface{}
+	require.NoError(t, json.Unmarshal([]byte(`{"rows": [[1]]}`), &d))
+
+	_, err := declarative.Resolve(d, "rows[5].[0]")
+	require.Error(t, err)
+}

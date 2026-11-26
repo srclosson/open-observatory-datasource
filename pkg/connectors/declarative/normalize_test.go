@@ -65,6 +65,32 @@ func TestNormalizeGroupedByLabels(t *testing.T) {
 	require.Len(t, frames, 2)
 }
 
+func TestNormalizeJSONNumericIndexRows(t *testing.T) {
+	var doc interface{}
+	require.NoError(t, json.Unmarshal([]byte(`{"values": [[1767225600, 7], [1767312000, 8]]}`), &doc))
+
+	spec := &declarative.Spec{
+		ID:      "test-numeric-index",
+		BaseURL: "http://example.com",
+		Response: declarative.ResponseSpec{
+			Format:    "json",
+			List:      "values[*]",
+			Timestamp: declarative.FieldSpec{Path: "[0]", Format: "epoch"},
+			Value:     declarative.FieldSpec{Path: "[1]"},
+		},
+	}
+
+	frames, err := declarative.NormalizeJSON(spec, doc)
+	require.NoError(t, err)
+	require.Len(t, frames, 1)
+	v0, err := frames[0].Fields[1].FloatAt(0)
+	require.NoError(t, err)
+	require.Equal(t, float64(7), v0)
+	v1, err := frames[0].Fields[1].FloatAt(1)
+	require.NoError(t, err)
+	require.Equal(t, float64(8), v1)
+}
+
 func TestNormalizeCSVEmpty(t *testing.T) {
 	spec := &declarative.Spec{ID: "test", BaseURL: "http://example.com", Response: declarative.ResponseSpec{Format: "csv", Timestamp: declarative.FieldSpec{Path: "t"}, Value: declarative.FieldSpec{Path: "v"}}}
 	_, err := declarative.NormalizeCSV(spec, []byte(""))

@@ -50,10 +50,9 @@ func parseSegment(part string) (segment, error) {
 		seg.key = part
 		return seg, nil
 	}
-	if i == 0 {
-		return seg, fmt.Errorf("segment %q has no key", part)
+	if i > 0 {
+		seg.key = part[:i]
 	}
-	seg.key = part[:i]
 	rest := part[i:]
 	if !strings.HasSuffix(rest, "]") {
 		return segment{}, fmt.Errorf("unterminated index in %q", part)
@@ -80,6 +79,28 @@ func walk(node interface{}, segs []segment, path string) ([]interface{}, error) 
 		return []interface{}{node}, nil
 	}
 	seg := segs[0]
+
+	if seg.key == "" {
+		arr, ok := node.([]interface{})
+		if !ok {
+			return nil, fmt.Errorf("path %q: %s is not an array, cannot index it", path, describe(node))
+		}
+		if seg.star {
+			out := []interface{}{}
+			for i, el := range arr {
+				res, err := walk(el, segs[1:], path)
+				if err != nil {
+					return nil, fmt.Errorf("element %d: %v", i, err)
+				}
+				out = append(out, res...)
+			}
+			return out, nil
+		}
+		if seg.idx >= len(arr) {
+			return nil, fmt.Errorf("path %q: index %d out of range (length %d)", path, seg.idx, len(arr))
+		}
+		return walk(arr[seg.idx], segs[1:], path)
+	}
 
 	m, ok := node.(map[string]interface{})
 	if !ok {
