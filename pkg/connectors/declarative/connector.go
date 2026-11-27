@@ -44,8 +44,11 @@ func (c *Connector) ID() string {
 // Query executes a query against the configured data source.
 func (c *Connector) Query(ctx context.Context, params connectors.QueryParams, cfg connectors.ConnectorConfig) ([]*data.Frame, error) {
 	// 1. Expand request path and params
-	// We'll use a default interval if not provided.
-	interval := connectors.Interval{Duration: 1 * time.Hour}
+	// Grafana's $__interval; fall back to 1h when the caller didn't set one.
+	interval := params.Interval
+	if interval.Duration <= 0 {
+		interval = connectors.Interval{Duration: time.Hour}
+	}
 
 	// Effective params: spec parameter defaults, overridden by user params.
 	// This lets a shipped YAML work with no query params at all.
@@ -62,23 +65,21 @@ func (c *Connector) Query(ctx context.Context, params connectors.QueryParams, cf
 		return nil, fmt.Errorf("expand request path: %w", err)
 	}
 
-	// Build the query string. User-provided params override the spec's params
-	// for the same key (so a user latitude/longitude replaces the default);
-	// spec keys the user didn't set fall back to the spec's template.
+	// Build the query string from the spec's request.params only. A user param
+	// with the same key overrides that entry; every other user param reaches
+	// the request only through ${name} templates, so path-only params and the
+	// generic connector's apiKey never leak into the URL.
 	queryValues := url.Values{}
-	merged := make(map[string]string, len(c.spec.Request.Params)+len(params.Params))
 	for k, tmpl := range c.spec.Request.Params {
+		if v, ok := params.Params[k]; ok {
+			queryValues.Set(k, v)
+			continue
+		}
 		ev, err := Expand(tmpl, effective, params.TimeRange, interval)
 		if err != nil {
 			return nil, fmt.Errorf("expand param %q: %w", k, err)
 		}
-		merged[k] = ev
-	}
-	for k, v := range params.Params {
-		merged[k] = v
-	}
-	for k, v := range merged {
-		queryValues.Add(k, v)
+		queryValues.Set(k, ev)
 	}
 
 	// Construct full URL.
@@ -94,7 +95,7 @@ func (c *Connector) Query(ctx context.Context, params connectors.QueryParams, cf
 	// 2. Prepare request.
 	var body io.Reader
 	if c.spec.Request.Method != "" && strings.ToUpper(c.spec.Request.Method) != "GET" {
-		eb, err := Expand(c.spec.Request.Body, params.Params, params.TimeRange, interval)
+		eb, err := Expand(c.spec.Request.Body, effective, params.TimeRange, interval)
 		if err != nil {
 			return nil, fmt.Errorf("expand request body: %w", err)
 		}

@@ -10,7 +10,7 @@ import (
 )
 
 // Expand substitutes ${name} from params and macros $__from[:fmt], $__to[:fmt],
-// and $__interval. Default time format RFC3339; fmt supports yyyy-MM-dd, yyyy-MM-dd'T'HH:mm:ss,
+// and $__interval (rendered like Grafana: "1h", "30s", "500ms"). Default time format RFC3339; fmt supports yyyy-MM-dd, yyyy-MM-dd'T'HH:mm:ss,
 // yyyy-MM-dd HH:mm:ss, epoch, epoch-ms, yyyyMMddHH. Unknown $tokens are a validation error.
 func Expand(tmpl string, params map[string]string, tr data.TimeRange, interval connectors.Interval) (string, error) {
 	var err error
@@ -35,9 +35,9 @@ func Expand(tmpl string, params map[string]string, tr data.TimeRange, interval c
 			var format string
 
 			if match == "$__interval" {
-				t = time.Unix(int64(interval.Duration.Seconds()), 0)
-				format = ""
-			} else if strings.HasPrefix(match, "$__from") {
+				return formatInterval(interval.Duration)
+			}
+			if strings.HasPrefix(match, "$__from") {
 				t = tr.From
 				if idx := strings.Index(match, ":"); idx != -1 {
 					format = match[idx+1:]
@@ -90,4 +90,19 @@ func formatTime(t time.Time, format string) (string, error) {
 	default:
 		return "", fmt.Errorf("unknown time format: %s", format)
 	}
+}
+
+// formatInterval renders d in its largest whole unit, as Grafana renders
+// $__interval: "2d", "1h", "5m", "30s", else milliseconds ("500ms").
+func formatInterval(d time.Duration) string {
+	units := []struct {
+		suffix string
+		size   time.Duration
+	}{{"d", 24 * time.Hour}, {"h", time.Hour}, {"m", time.Minute}, {"s", time.Second}}
+	for _, u := range units {
+		if d >= u.size && d%u.size == 0 {
+			return fmt.Sprintf("%d%s", d/u.size, u.suffix)
+		}
+	}
+	return fmt.Sprintf("%dms", d.Milliseconds())
 }

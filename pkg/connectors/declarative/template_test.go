@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors/declarative"
-	"github.com/openobservatory/openobservatory/pkg/connectors"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
+	"github.com/openobservatory/openobservatory/pkg/connectors"
+	"github.com/openobservatory/openobservatory/pkg/connectors/declarative"
 	"github.com/stretchr/testify/require"
 )
 

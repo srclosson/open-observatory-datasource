@@ -123,7 +123,7 @@ func TestConnector_Query(t *testing.T) {
 	}
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/4.5/geo_json", r.URL.Path)
+		assert.Equal(t, "/4.5_day.geojson", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		json.NewEncoder(w).Encode(mockData)
@@ -141,6 +141,7 @@ func TestConnector_Query(t *testing.T) {
 		},
 	}
 
+	c.now = func() time.Time { return time.Date(2026, 11, 26, 23, 59, 59, 0, time.UTC) }
 	frames, err := c.Query(context.Background(), p, connectors.ConnectorConfig{})
 	require.NoError(t, err)
 	// 2 features are California, 1 is Washington → 2 groups.
@@ -243,4 +244,20 @@ func TestConnector_Query_PlaceGroupingCap(t *testing.T) {
 
 	// 20 groups for the first 20 places + 1 group for "other" (the rest 5)
 	assert.Len(t, frames, 21)
+}
+
+func TestFeedWindow(t *testing.T) {
+	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
+	assert.Equal(t, "day", feedWindow(now.Add(-6*time.Hour), now))
+	assert.Equal(t, "week", feedWindow(now.Add(-3*24*time.Hour), now))
+	assert.Equal(t, "month", feedWindow(now.Add(-20*24*time.Hour), now))
+	assert.Equal(t, "day", feedWindow(time.Time{}, now))
+}
+
+func TestConnector_Query_RejectsUnknownMagnitude(t *testing.T) {
+	_, err := NewWithBaseURL("http://127.0.0.1:0").Query(context.Background(), connectors.QueryParams{
+		Params: map[string]string{"magnitude": "4.0/../x"},
+	}, connectors.ConnectorConfig{})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "unknown magnitude")
 }

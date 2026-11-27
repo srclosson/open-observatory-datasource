@@ -38,8 +38,8 @@ func TestConnectorEndToEndAgainstMockServer(t *testing.T) {
 
 	frames, err := c.Query(context.Background(), connectors.QueryParams{
 		ConnectorID: "mock",
-		Params: map[string]string{"city": "paris"},
-		TimeRange: data.TimeRange{From: time.Unix(1767225600, 0), To: time.Unix(1767484800, 0)},
+		Params:      map[string]string{"city": "paris"},
+		TimeRange:   data.TimeRange{From: time.Unix(1767225600, 0), To: time.Unix(1767484800, 0)},
 	}, connectors.ConnectorConfig{})
 	require.NoError(t, err)
 	require.Len(t, frames, 1)

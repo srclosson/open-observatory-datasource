@@ -15,8 +15,8 @@ type fakeConnector struct {
 func (m fakeConnector) ID() string { return m.id }
 func (m fakeConnector) Metadata() ConnectorMetadata {
 	return ConnectorMetadata{
-		ID:       m.id,
-		Name:     m.id,
+		ID:        m.id,
+		Name:      m.id,
 		Semantics: SemanticsGauge,
 		Frequency: "",
 		CacheTTL:  0,

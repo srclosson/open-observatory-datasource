@@ -9,8 +9,8 @@ import (
 // --- Global registry ---
 
 var (
-	mu       sync.RWMutex
-	byID     = make(map[string]Connector)
+	mu   sync.RWMutex
+	byID = make(map[string]Connector)
 )
 
 // Register registers a connector in the global registry. It panics on

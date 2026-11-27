@@ -22,12 +22,12 @@ func TestNormalizeParallelArraysWithNulls(t *testing.T) {
 	require.NoError(t, err)
 
 	spec := &declarative.Spec{
-		ID: "test-nulls",
+		ID:      "test-nulls",
 		BaseURL: "http://example.com",
 		Response: declarative.ResponseSpec{
-			Format: "json",
+			Format:    "json",
 			Timestamp: declarative.FieldSpec{Path: "daily.time[*]"},
-			Value: declarative.FieldSpec{Path: "daily.temperature_2m_max[*]"},
+			Value:     declarative.FieldSpec{Path: "daily.temperature_2m_max[*]"},
 		},
 	}
 
@@ -42,20 +42,20 @@ func TestNormalizeParallelArraysWithNulls(t *testing.T) {
 func TestNormalizeGroupedByLabels(t *testing.T) {
 	// usgs-shaped: features[*].properties.mag with a labels entry source_name:
 	// path features[*].properties.place -> 2 distinct places -> 2 frames
-	dataStr := `{"features": [{"properties": {"place": "A", "mag": 1}}, {"properties": {"place": "B", "mag": 2}}]}`
+	dataStr := `{"features": [{"properties": {"time": 1767225600000, "place": "A", "mag": 1}}, {"properties": {"time": 1767312000000, "place": "B", "mag": 2}}]}`
 	var doc interface{}
 	err := json.Unmarshal([]byte(dataStr), &doc)
 	require.NoError(t, err)
 
 	spec := &declarative.Spec{
-		ID: "test-grouped",
+		ID:      "test-grouped",
 		BaseURL: "http://example.com",
 		Response: declarative.ResponseSpec{
-			Format: "geojson",
-			Timestamp: declarative.FieldSpec{Path: "features[*].properties.time[*]"}, // Assuming time field exists
-			Value: declarative.FieldSpec{Path: "features[*].properties.mag[*]", Format: "epoch"},
+			Format:    "geojson",
+			Timestamp: declarative.FieldSpec{Path: "features[*].properties.time", Format: "epoch-ms"},
+			Value:     declarative.FieldSpec{Path: "features[*].properties.mag"},
 			Labels: map[string]declarative.FieldSpec{
-				"place": {Path: "features[*].properties.place[*]"},
+				"place": {Path: "features[*].properties.place"},
 			},
 		},
 	}

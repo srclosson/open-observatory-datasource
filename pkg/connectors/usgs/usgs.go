@@ -82,6 +82,7 @@ func (f FlexTime) Time() time.Time { return f.t }
 type Connector struct {
 	baseURL string
 	client  *http.Client
+	now     func() time.Time
 }
 
 // New creates a new USGS connector.
@@ -89,6 +90,7 @@ func New() *Connector {
 	return &Connector{
 		baseURL: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary",
 		client:  &http.Client{Timeout: 10 * time.Second},
+		now:     time.Now,
 	}
 }
 
@@ -97,6 +99,7 @@ func NewWithBaseURL(baseURL string) *Connector {
 	return &Connector{
 		baseURL: baseURL,
 		client:  &http.Client{Timeout: 10 * time.Second},
+		now:     time.Now,
 	}
 }
 
@@ -118,7 +121,7 @@ func (c *Connector) ValidateConfig(cfg connectors.ConnectorConfig) error {
 }
 
 func (c *Connector) HealthCheck(ctx context.Context) (connectors.Health, error) {
-	url := c.baseURL + "/all/geo_json?limit=1"
+	url := c.baseURL + "/all_hour.geojson"
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return connectors.Health{Status: "error"}, err
@@ -138,10 +141,10 @@ func (c *Connector) DiscoverParameters(ctx context.Context) []connectors.Paramet
 	return []connectors.Parameter{
 		{
 			Name:        "magnitude",
-			Description: "Minimum earthquake magnitude.",
+			Description: "Minimum earthquake magnitude (USGS summary feed bucket).",
 			Type:        "enum",
 			Default:     "2.5",
-			Options:     []string{"all", "4.5", "4.0", "2.5", "1.0"},
+			Options:     magnitudeOptions,
 		},
 	}
 }
@@ -180,7 +183,10 @@ func (c *Connector) Query(ctx context.Context, p connectors.QueryParams, cfg con
 	if mag == "" {
 		mag = "2.5"
 	}
-	url := fmt.Sprintf("%s/%s/geo_json", c.baseURL, mag)
+	if !validMagnitude(mag) {
+		return nil, fmt.Errorf("unknown magnitude %q; want one of %v", mag, magnitudeOptions)
+	}
+	url := fmt.Sprintf("%s/%s_%s.geojson", c.baseURL, mag, feedWindow(p.TimeRange.From, c.now()))
 
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
@@ -205,7 +211,7 @@ func (c *Connector) Query(ctx context.Context, p connectors.QueryParams, cfg con
 	startTime := p.TimeRange.From
 	endTime := p.TimeRange.To
 	if endTime.IsZero() {
-		endTime = time.Now()
+		endTime = c.now()
 	}
 
 	// Group features by place: one frame per place, in first-seen order,
@@ -265,5 +271,33 @@ func (c *Connector) RecommendPanels(frames []*data.Frame) []connectors.PanelHint
 		{PanelID: "timeseries", Reason: "Show earthquake frequency over time"},
 		{PanelID: "state-timeline", Reason: "Visualize earthquake events and magnitudes"},
 		{PanelID: "geomap", Reason: "Display earthquake locations on a map"},
+	}
+}
+
+// magnitudeOptions are the USGS summary-feed magnitude buckets; see
+// https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php.
+var magnitudeOptions = []string{"significant", "4.5", "2.5", "1.0", "all"}
+
+func validMagnitude(m string) bool {
+	for _, o := range magnitudeOptions {
+		if m == o {
+			return true
+		}
+	}
+	return false
+}
+
+// feedWindow picks the smallest summary feed (past day, week, or month) that
+// covers a range starting at from. Feeds are relative to now, so anything
+// older than 30 days is filtered out by the time-range check in Query.
+func feedWindow(from, now time.Time) string {
+	age := now.Sub(from)
+	switch {
+	case from.IsZero() || age <= 24*time.Hour:
+		return "day"
+	case age <= 7*24*time.Hour:
+		return "week"
+	default:
+		return "month"
 	}
 }

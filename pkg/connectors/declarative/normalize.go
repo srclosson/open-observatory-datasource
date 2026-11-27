@@ -43,61 +43,29 @@ func checkSpec(spec *Spec) error {
 // normalizeRows extracts parallel rows of timestamps, values, and labels from
 // doc and groups them into one frame per distinct label combination.
 func normalizeRows(spec *Spec, doc interface{}) ([]*data.Frame, error) {
-	// When a List path is specified, extract the array of row objects first,
-	// then resolve timestamp/value/label paths against each row.
-	var rows []interface{}
-	var err error
+	// With a list path, every extraction path resolves against each row
+	// object: list "items[*]" + value "views" reads "items[*].views", giving
+	// one entry per row (null where a row lacks the field).
+	prefix := ""
 	if spec.Response.List != "" {
-		rows, err = extractRows(doc, spec.Response.List)
+		rows, err := extractRows(doc, spec.Response.List)
 		if err != nil {
 			return nil, fmt.Errorf("list path %q: %w", spec.Response.List, err)
 		}
 		if len(rows) == 0 {
 			return nil, fmt.Errorf("list path %q matched no elements", spec.Response.List)
 		}
-		// For row-object mode, resolve timestamp/value/label paths against each row.
-		// We need to extract from each row individually, building up the value lists
-		// by iterating over the row objects.
-	} else {
-		rows = []interface{}{doc}
+		prefix = spec.Response.List + "."
 	}
 
-	// Extract timestamp values from each row.
-	var timeVals []interface{}
-	if spec.Response.List != "" {
-		// Row-object mode: extract timestamp path against each row.
-		for _, row := range rows {
-			vals, err := extractRows(row, spec.Response.Timestamp.Path)
-			if err != nil {
-				return nil, fmt.Errorf("timestamp %q against row: %w", spec.Response.Timestamp.Path, err)
-			}
-			timeVals = append(timeVals, vals...)
-		}
-	} else {
-		timeVals, err = extractRows(doc, spec.Response.Timestamp.Path)
-		if err != nil {
-			return nil, fmt.Errorf("timestamp %q: %w", spec.Response.Timestamp.Path, err)
-		}
+	timeVals, err := extractRows(doc, prefix+spec.Response.Timestamp.Path)
+	if err != nil {
+		return nil, fmt.Errorf("timestamp: %w", err)
 	}
-
-	// Extract value values from each row.
-	var valueVals []interface{}
-	if spec.Response.List != "" {
-		// Row-object mode: extract value path against each row.
-		for _, row := range rows {
-			vals, err := extractRows(row, spec.Response.Value.Path)
-			if err != nil {
-				return nil, fmt.Errorf("value %q against row: %w", spec.Response.Value.Path, err)
-			}
-			valueVals = append(valueVals, vals...)
-		}
-	} else {
-		valueVals, err = extractRows(doc, spec.Response.Value.Path)
-		if err != nil {
-			return nil, fmt.Errorf("value %q: %w", spec.Response.Value.Path, err)
-		}
+	valueVals, err := extractRows(doc, prefix+spec.Response.Value.Path)
+	if err != nil {
+		return nil, fmt.Errorf("value: %w", err)
 	}
-
 	if len(timeVals) != len(valueVals) {
 		return nil, fmt.Errorf("timestamp and value paths must align: %d vs %d rows", len(timeVals), len(valueVals))
 	}
@@ -114,25 +82,14 @@ func normalizeRows(spec *Spec, doc interface{}) ([]*data.Frame, error) {
 
 	labelVals := make([][]interface{}, len(labelNames))
 	for i, name := range labelNames {
-		if spec.Response.List != "" {
-			// Row-object mode: extract label path against each row.
-			for _, row := range rows {
-				rowsLabels, err := extractRows(row, spec.Response.Labels[name].Path)
-				if err != nil {
-					return nil, fmt.Errorf("label %q against row: %w", name, err)
-				}
-				labelVals[i] = append(labelVals[i], rowsLabels...)
-			}
-		} else {
-			rows, err := extractRows(doc, spec.Response.Labels[name].Path)
-			if err != nil {
-				return nil, fmt.Errorf("label %q: %w", name, err)
-			}
-			if len(rows) != n {
-				return nil, fmt.Errorf("label %q and value paths must align: %d vs %d rows", name, len(rows), n)
-			}
-			labelVals[i] = rows
+		vals, err := extractRows(doc, prefix+spec.Response.Labels[name].Path)
+		if err != nil {
+			return nil, fmt.Errorf("label %q: %w", name, err)
 		}
+		if len(vals) != n {
+			return nil, fmt.Errorf("label %q and value paths must align: %d vs %d rows", name, len(vals), n)
+		}
+		labelVals[i] = vals
 	}
 
 	// Group row indices by their label combination, keeping first-seen order.
@@ -218,63 +175,66 @@ func coerceValues(vals []interface{}) interface{} {
 	return strs
 }
 
-// extractRows walks a dot-separated extraction path over doc, returning one
-// value per row. A segment with a trailing [*] expands each array element
-// into its own row; a plain segment reads a field from each row's object.
-// A missing field or null produces a null row; a type mismatch is an error.
+// extractRows walks an extraction path (the same key / key[N] / key[*]
+// grammar Validate checks via parsePath) over doc, returning one value per
+// row. [*] expands each array element into its own row. A null, or a key
+// absent from only some rows, yields a null row; a key absent from every
+// object it was looked up in is an error naming the keys that are present,
+// so a typo'd path fails loudly instead of producing an all-null frame.
 func extractRows(doc interface{}, path string) ([]interface{}, error) {
+	segs, err := parsePath(path)
+	if err != nil {
+		return nil, err
+	}
 	nodes := []interface{}{doc}
-	for _, seg := range strings.Split(path, ".") {
-		expand := strings.HasSuffix(seg, "[*]")
-		name := strings.TrimSuffix(seg, "[*]")
-		indexOnly := strings.HasPrefix(seg, "[")
-		next := make([]interface{}, 0, len(nodes))
-		for _, node := range nodes {
-			if indexOnly {
-				arr, ok := node.([]interface{})
-				if !ok {
-					return nil, fmt.Errorf("path %q: cannot index %q from %T", path, seg, node)
-				}
-				if seg == "[*]" {
-					next = append(next, arr...)
-				} else {
-					inner := strings.TrimSuffix(strings.TrimPrefix(seg, "["), "]")
-					n, err := strconv.Atoi(inner)
-					if err != nil {
-						return nil, fmt.Errorf("path %q: bad index %q", path, seg)
-					}
-					if n >= len(arr) {
-						return nil, fmt.Errorf("path %q: index %d out of range (length %d)", path, n, len(arr))
-					}
-					next = append(next, arr[n])
-				}
-				continue
-			}
-			if name != "" {
+	for _, seg := range segs {
+		if seg.key != "" {
+			next := make([]interface{}, 0, len(nodes))
+			var firstObj map[string]interface{}
+			found := false
+			for _, node := range nodes {
 				if node == nil {
 					next = append(next, nil)
 					continue
 				}
 				obj, ok := node.(map[string]interface{})
 				if !ok {
-					return nil, fmt.Errorf("path %q: cannot read field %q from %T", path, name, node)
+					return nil, fmt.Errorf("path %q: %s is not an object, cannot take key %q", path, describe(node), seg.key)
 				}
-				v, ok := obj[name]
-				if !ok {
+				if firstObj == nil {
+					firstObj = obj
+				}
+				v, ok := obj[seg.key]
+				found = found || ok
+				next = append(next, v)
+			}
+			if firstObj != nil && !found {
+				return nil, fmt.Errorf("path %q: key %q not found; keys present at this node: %s", path, seg.key, keysOf(firstObj))
+			}
+			nodes = next
+		}
+		if seg.star || seg.idx >= 0 {
+			next := make([]interface{}, 0, len(nodes))
+			for _, node := range nodes {
+				if node == nil {
 					next = append(next, nil)
 					continue
 				}
-				node = v
-			}
-			if expand {
-				if arr, ok := node.([]interface{}); ok {
+				arr, ok := node.([]interface{})
+				if !ok {
+					return nil, fmt.Errorf("path %q: %s is not an array, cannot index it", path, describe(node))
+				}
+				if seg.star {
 					next = append(next, arr...)
 					continue
 				}
+				if seg.idx >= len(arr) {
+					return nil, fmt.Errorf("path %q: index %d out of range (length %d)", path, seg.idx, len(arr))
+				}
+				next = append(next, arr[seg.idx])
 			}
-			next = append(next, node)
+			nodes = next
 		}
-		nodes = next
 	}
 	return nodes, nil
 }

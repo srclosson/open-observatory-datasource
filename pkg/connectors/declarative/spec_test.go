@@ -50,7 +50,7 @@ func TestParseTimestamp(t *testing.T) {
 		{strconv.FormatInt(expected.UnixMilli(), 10), "epoch-ms", expected},
 		{"2026-01-02T03:04:05Z", "date-iso", expected},
 		{"2026-01-02", "date", time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)},
-		{"2026-01-02T03:04:05Z", "", expected}, // auto: date-iso first
+		{"2026-01-02T03:04:05Z", "", expected},                 // auto: date-iso first
 		{strconv.FormatInt(expected.Unix(), 10), "", expected}, // auto: then epoch
 	}
 	for _, c := range cases {

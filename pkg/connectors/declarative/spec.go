@@ -3,6 +3,7 @@ package declarative
 import (
 	"fmt"
 	"io"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -30,9 +31,9 @@ type Spec struct {
 }
 
 type Defaults struct {
-	CacheTTLSeconds int `yaml:"cache_ttl"` // default 60
+	CacheTTLSeconds int `yaml:"cache_ttl"`  // default 60
 	RateLimit       int `yaml:"rate_limit"` // default 2 (req/s)
-	TimeoutSeconds  int `yaml:"timeout"` // default 10
+	TimeoutSeconds  int `yaml:"timeout"`    // default 10
 }
 
 type RequestSpec struct {
@@ -214,18 +215,19 @@ func (s *Spec) ToMetadata() connectors.ConnectorMetadata {
 // ParseTimestamp parses a value into a time. Format "date-iso" is RFC3339,
 // "date" YYYY-MM-DD (UTC midnight), "yyyyMMddHH" the compact 2026010215
 // (e.g. Wikimedia pageviews), "epoch" a seconds float, "epoch-ms" a
-// milliseconds float. With no format it tries date-iso, epoch, epoch-ms,
-// date in that order.
+// milliseconds float. With no format it tries date-iso, then a number
+// (epoch-ms when |n| >= 1e11, else epoch seconds), then date.
 func ParseTimestamp(v interface{}, format string) (time.Time, error) {
 	if format == "" {
 		if t, err := ParseTimestamp(v, "date-iso"); err == nil {
 			return t, nil
 		}
-		if t, err := ParseTimestamp(v, "epoch"); err == nil {
-			return t, nil
-		}
-		if t, err := ParseTimestamp(v, "epoch-ms"); err == nil {
-			return t, nil
+		if f, err := toFloat(v); err == nil {
+			// 1e11 as seconds is past the year 5000; as milliseconds it is 1973.
+			if math.Abs(f) >= 1e11 {
+				return ParseTimestamp(v, "epoch-ms")
+			}
+			return ParseTimestamp(v, "epoch")
 		}
 		return ParseTimestamp(v, "date")
 	}
