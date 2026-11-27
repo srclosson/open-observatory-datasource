@@ -1,28 +1,39 @@
 import { test, expect } from '@grafana/plugin-e2e';
 
-test('smoke: should render query editor', async ({ panelEditPage, readProvisionedDataSource }) => {
-  const ds = await readProvisionedDataSource({ fileName: 'datasources.yml' });
-  await panelEditPage.datasource.set(ds.name);
-  await expect(panelEditPage.getQueryEditorRow('A').getByRole('textbox', { name: 'Query Text' })).toBeVisible();
-});
-
-test('should trigger new query when Constant field is changed', async ({
+test('smoke: should render the connector picker with USGS by default', async ({
   panelEditPage,
   readProvisionedDataSource,
 }) => {
   const ds = await readProvisionedDataSource({ fileName: 'datasources.yml' });
   await panelEditPage.datasource.set(ds.name);
-  await panelEditPage.getQueryEditorRow('A').getByRole('textbox', { name: 'Query Text' }).fill('test query');
+  const row = panelEditPage.getQueryEditorRow('A');
+  await expect(row.getByRole('combobox', { name: 'Connector' })).toBeVisible();
+  await expect(row.getByRole('combobox', { name: 'Magnitude' })).toBeVisible();
+});
+
+test('should trigger a new query when the magnitude changes', async ({
+  panelEditPage,
+  readProvisionedDataSource,
+  page,
+}) => {
+  const ds = await readProvisionedDataSource({ fileName: 'datasources.yml' });
+  await panelEditPage.datasource.set(ds.name);
   const queryReq = panelEditPage.waitForQueryDataRequest();
-  await panelEditPage.getQueryEditorRow('A').getByRole('spinbutton').fill('10');
+  await panelEditPage.getQueryEditorRow('A').getByRole('combobox', { name: 'Magnitude' }).click();
+  await page.getByRole('option', { name: 'M4.5+' }).click();
   await expect(await queryReq).toBeTruthy();
 });
 
-test('data query should return values 10 and 20', async ({ panelEditPage, readProvisionedDataSource }) => {
+test('should show the spec editor for the generic connector', async ({
+  panelEditPage,
+  readProvisionedDataSource,
+  page,
+}) => {
   const ds = await readProvisionedDataSource({ fileName: 'datasources.yml' });
   await panelEditPage.datasource.set(ds.name);
-  await panelEditPage.getQueryEditorRow('A').getByRole('textbox', { name: 'Query Text' }).fill('test query');
-  await panelEditPage.setVisualization('Table');
-  await expect(panelEditPage.refreshPanel()).toBeOK();
-  await expect(panelEditPage.panel.data).toContainText(['10', '20']);
+  const row = panelEditPage.getQueryEditorRow('A');
+  await row.getByRole('combobox', { name: 'Connector' }).click();
+  await page.getByRole('option', { name: /Generic HTTP\/JSON\/CSV/ }).click();
+  await expect(row.getByRole('textbox', { name: 'Spec (YAML)' })).toBeVisible();
+  await expect(row.getByRole('combobox', { name: 'Magnitude' })).toBeHidden();
 });

@@ -1,23 +1,19 @@
 import { DataSourceJsonData } from '@grafana/data';
 import { DataQuery } from '@grafana/schema';
 
+export const USGS_ID = 'usgs-earthquakes';
+export const GENERIC_ID = 'generic';
+
+/** Query model; mirrors queryModel in pkg/plugin/datasource.go. */
 export interface MyQuery extends DataQuery {
-  queryText?: string;
-  constant: number;
+  connectorId?: string;
+  params?: Record<string, string>;
 }
 
 export const DEFAULT_QUERY: Partial<MyQuery> = {
-  constant: 6.5,
+  connectorId: USGS_ID,
+  params: { magnitude: '2.5' },
 };
-
-export interface DataPoint {
-  Time: number;
-  Value: number;
-}
-
-export interface DataSourceResponse {
-  datapoints: DataPoint[];
-}
 
 /**
  * These are options configured for each DataSource instance

@@ -3,6 +3,10 @@ import { DataSourceWithBackend, getTemplateSrv } from '@grafana/runtime';
 
 import { MyQuery, MyDataSourceOptions, DEFAULT_QUERY } from './types';
 
+// Params passed through untouched: the generic connector's YAML spec uses its
+// own $__from/$__to macros, which Grafana's template service would replace.
+const RAW_PARAMS = new Set(['spec']);
+
 export class DataSource extends DataSourceWithBackend<MyQuery, MyDataSourceOptions> {
   constructor(instanceSettings: DataSourceInstanceSettings<MyDataSourceOptions>) {
     super(instanceSettings);
@@ -12,15 +16,19 @@ export class DataSource extends DataSourceWithBackend<MyQuery, MyDataSourceOptio
     return DEFAULT_QUERY;
   }
 
-  applyTemplateVariables(query: MyQuery, scopedVars: ScopedVars) {
-    return {
-      ...query,
-      queryText: getTemplateSrv().replace(query.queryText, scopedVars),
-    };
+  applyTemplateVariables(query: MyQuery, scopedVars: ScopedVars): MyQuery {
+    const templateSrv = getTemplateSrv();
+    const params = Object.fromEntries(
+      Object.entries(query.params ?? {}).map(([k, v]) => [
+        k,
+        RAW_PARAMS.has(k) ? v : templateSrv.replace(v, scopedVars),
+      ])
+    );
+    return { ...query, params };
   }
 
   filterQuery(query: MyQuery): boolean {
-    // if no query has been provided, prevent the query from being executed
-    return !!query.queryText;
+    // Don't run a query until a connector is chosen.
+    return !!query.connectorId;
   }
 }

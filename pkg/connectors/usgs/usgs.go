@@ -246,7 +246,8 @@ func (c *Connector) Query(ctx context.Context, p connectors.QueryParams, cfg con
 					"lat":   fmt.Sprintf("%f", coords[1]),
 					"lon":   fmt.Sprintf("%f", coords[0]),
 				}
-				builders[key] = frames.New("earthquakes", labels)
+				// Name the frame after its place so legends tell series apart.
+				builders[key] = frames.New(key, labels)
 				order = append(order, key)
 			}
 		}
