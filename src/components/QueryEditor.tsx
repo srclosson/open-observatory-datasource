@@ -1,9 +1,21 @@
-import React, { useEffect } from 'react';
-import { Combobox, ComboboxOption, InlineField, Input, Stack } from '@grafana/ui';
+import React, { useEffect, useState } from 'react';
+import { Combobox, ComboboxOption, InlineField, Input, MultiCombobox, Stack } from '@grafana/ui';
 import { QueryEditorProps } from '@grafana/data';
 import { DataSource } from '../datasource';
 import { GenericEditor } from './GenericEditor';
-import { DATACOMMONS_ID, DEFAULT_QUERY, GENERIC_ID, MyDataSourceOptions, MyQuery, USGS_ID } from '../types';
+import { StatCanEditor } from './StatCanEditor';
+import { CkanEditor, PORTALS } from './CkanEditor';
+import {
+  BOC_ID,
+  CKAN_ID,
+  DATACOMMONS_ID,
+  DEFAULT_QUERY,
+  GENERIC_ID,
+  MyDataSourceOptions,
+  MyQuery,
+  STATCAN_ID,
+  USGS_ID,
+} from '../types';
 
 type Props = QueryEditorProps<DataSource, MyQuery, MyDataSourceOptions>;
 
@@ -15,7 +27,22 @@ const CONNECTORS: Array<ComboboxOption<string>> = [
     value: DATACOMMONS_ID,
     description: 'Public statistics (population, economy, health, climate) by place',
   },
-  { label: 'Generic HTTP/JSON/CSV', value: GENERIC_ID, description: 'Run a pasted connector spec (YAML)' },
+  {
+    label: 'Statistics Canada',
+    value: STATCAN_ID,
+    description: 'Any of ~8,000 StatCan tables: labour, prices, population, GDP, housing',
+  },
+  {
+    label: 'Bank of Canada',
+    value: BOC_ID,
+    description: 'Exchange rates, interest rates, bond yields (~16,000 series)',
+  },
+  {
+    label: 'Open data catalogs (CKAN)',
+    value: CKAN_ID,
+    description: 'Government of Canada, provinces, cities: search and chart a dataset',
+  },
+  { label: 'Generic HTTP/JSON/CSV', value: GENERIC_ID, description: 'Any JSON or CSV URL' },
 ];
 
 // The USGS summary-feed buckets; must match magnitudeOptions in usgs.go.
@@ -45,7 +72,64 @@ const VARIABLES: Array<ComboboxOption<string>> = [
 const DEFAULT_PARAMS: Record<string, Record<string, string>> = {
   [USGS_ID]: { magnitude: '2.5' },
   [DATACOMMONS_ID]: { variable: 'Count_Person', places: 'country/USA, country/IND, country/CHN' },
+  // Unemployment rate, Canada (Labour Force Survey).
+  [STATCAN_ID]: {
+    table: '14100287',
+    tableTitle: 'Labour force characteristics, monthly, seasonally adjusted and trend-cycle',
+    d2: '7',
+  },
+  [BOC_ID]: { series: 'FXUSDCAD,V39079' },
+  [CKAN_ID]: { portal: PORTALS[0].value },
 };
+
+/** Bank of Canada series picker: searches series and groups by name or description. */
+function BocSeries({
+  query,
+  onChange,
+  onRunQuery,
+  datasource,
+}: Pick<Props, 'query' | 'onChange' | 'onRunQuery' | 'datasource'>) {
+  const params = query.params ?? {};
+  // Labels of options seen in searches; saved series show their code until searched.
+  const [labels, setLabels] = useState<Record<string, string>>({});
+  const selected = (params.series ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((v) => ({ value: v, label: labels[v] ?? v }));
+  const search = async (q: string) => {
+    const opts = await datasource.getResource<Array<ComboboxOption<string>>>(
+      'boc/series',
+      { q },
+      { showErrorAlert: false }
+    );
+    setLabels((prev) => ({ ...prev, ...Object.fromEntries(opts.map((o) => [o.value, o.label ?? o.value])) }));
+    return opts;
+  };
+  return (
+    <InlineField
+      label="Series"
+      labelWidth={14}
+      grow
+      tooltip="Search ~16,000 Bank of Canada series (e.g. USD, overnight rate, bond yield). Groups add every series in them."
+    >
+      <MultiCombobox
+        id="boc-series"
+        options={search}
+        value={selected}
+        width="auto"
+        minWidth={30}
+        maxWidth={120}
+        placeholder="Search series, e.g. exchange rate"
+        onChange={(opts) => {
+          setLabels((prev) => ({ ...prev, ...Object.fromEntries(opts.map((o) => [o.value, o.label ?? o.value])) }));
+          onChange({ ...query, params: { ...params, series: opts.map((o) => o.value).join(',') } });
+          onRunQuery();
+        }}
+      />
+    </InlineField>
+  );
+}
 
 export function QueryEditor({ query, onChange, onRunQuery, datasource, range }: Props) {
   // Grafana doesn't always pass getDefaultQuery() into the editor (e.g. when the
@@ -66,7 +150,7 @@ export function QueryEditor({ query, onChange, onRunQuery, datasource, range }: 
   };
 
   const onConnectorChange = (v: ComboboxOption<string>) => {
-    update({ connectorId: v.value, params: { ...(DEFAULT_PARAMS[v.value] ?? {}) } });
+    update({ connectorId: v.value, params: { ...(DEFAULT_PARAMS[v.value] ?? {}) }, spec: undefined });
   };
 
   return (
@@ -124,6 +208,26 @@ export function QueryEditor({ query, onChange, onRunQuery, datasource, range }: 
             />
           </InlineField>
         </Stack>
+      )}
+      {connectorId === STATCAN_ID && (
+        <StatCanEditor
+          query={{ ...query, params }}
+          onChange={onChange}
+          onRunQuery={onRunQuery}
+          datasource={datasource}
+        />
+      )}
+      {connectorId === BOC_ID && (
+        <BocSeries query={{ ...query, params }} onChange={onChange} onRunQuery={onRunQuery} datasource={datasource} />
+      )}
+      {connectorId === CKAN_ID && (
+        <CkanEditor
+          query={{ ...query, params }}
+          onChange={onChange}
+          onRunQuery={onRunQuery}
+          datasource={datasource}
+          range={range}
+        />
       )}
       {connectorId === GENERIC_ID && (
         <GenericEditor

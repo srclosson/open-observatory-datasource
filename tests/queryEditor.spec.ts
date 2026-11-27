@@ -56,3 +56,40 @@ test('should show variable and places fields for Data Commons', async ({
   await expect(row.getByRole('combobox', { name: 'Variable' })).toBeVisible();
   await expect(row.getByRole('textbox', { name: 'Places' })).toHaveValue('country/USA, country/IND, country/CHN');
 });
+
+test('should show table and dimension pickers for Statistics Canada', async ({
+  panelEditPage,
+  readProvisionedDataSource,
+  page,
+}) => {
+  const ds = await readProvisionedDataSource({ fileName: 'datasources.yml' });
+  await panelEditPage.datasource.set(ds.name);
+  const row = panelEditPage.getQueryEditorRow('A');
+  await row.getByRole('combobox', { name: 'Connector' }).click();
+  await page.getByRole('option', { name: /Statistics Canada/ }).click();
+  await expect(row.getByRole('combobox', { name: 'Table' })).toHaveValue(/Labour force characteristics/);
+  // Dimensions come from the live table metadata.
+  await expect(row.getByRole('combobox', { name: 'Geography' })).toBeVisible({ timeout: 30000 });
+  await expect(row.getByText('14-10-0287-01')).toBeVisible();
+});
+
+test('should show series search for Bank of Canada', async ({ panelEditPage, readProvisionedDataSource, page }) => {
+  const ds = await readProvisionedDataSource({ fileName: 'datasources.yml' });
+  await panelEditPage.datasource.set(ds.name);
+  const row = panelEditPage.getQueryEditorRow('A');
+  await row.getByRole('combobox', { name: 'Connector' }).click();
+  await page.getByRole('option', { name: /Bank of Canada/ }).click();
+  await expect(row.getByRole('combobox', { name: 'Series' })).toBeVisible();
+  await expect(row.getByText('FXUSDCAD')).toBeVisible();
+});
+
+test('should search a CKAN catalog', async ({ panelEditPage, readProvisionedDataSource, page }) => {
+  const ds = await readProvisionedDataSource({ fileName: 'datasources.yml' });
+  await panelEditPage.datasource.set(ds.name);
+  const row = panelEditPage.getQueryEditorRow('A');
+  await row.getByRole('combobox', { name: 'Connector' }).click();
+  await page.getByRole('option', { name: /Open data catalogs/ }).click();
+  await expect(row.getByRole('combobox', { name: 'Catalog' })).toHaveValue('Government of Canada');
+  await row.getByRole('combobox', { name: 'Dataset' }).fill('wildfire');
+  await expect(page.getByRole('option').first()).toBeVisible({ timeout: 30000 });
+});

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import { GrafanaTheme2, TimeRange } from '@grafana/data';
 import {
@@ -15,7 +15,7 @@ import {
   useStyles2,
 } from '@grafana/ui';
 import { DataSource } from '../datasource';
-import { applyCandidate, errorMessage, joinUrl, labelName, splitUrl } from '../genericSpec';
+import { applyCandidate, errorMessage, isRunnable, joinUrl, labelName, splitUrl } from '../genericSpec';
 import { Candidate, Detection, GenericSpec, MyQuery } from '../types';
 
 interface Props {
@@ -24,6 +24,8 @@ interface Props {
   onRunQuery: () => void;
   datasource: DataSource;
   range?: TimeRange;
+  /** Run Fetch sample on mount when the spec has a URL but no fields yet (catalog picks). */
+  autoFetch?: boolean;
 }
 
 type Response = NonNullable<GenericSpec['response']>;
@@ -64,7 +66,7 @@ function fieldOptions(c: Candidate | undefined, prefer: string[], current?: stri
   return opts;
 }
 
-export function GenericEditor({ query, onChange, onRunQuery, datasource, range }: Props) {
+export function GenericEditor({ query, onChange, onRunQuery, datasource, range, autoFetch }: Props) {
   const styles = useStyles2(getStyles);
   const spec = useMemo(() => query.spec ?? {}, [query.spec]);
   const response: Response = spec.response ?? {};
@@ -122,6 +124,16 @@ export function GenericEditor({ query, onChange, onRunQuery, datasource, range }
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (autoFetch && url && !isRunnable(query.spec)) {
+      const t = setTimeout(fetchSample, 0);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+    // Only on mount: the parent remounts this editor (key) when the URL changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const importYaml = async () => {
     setError(undefined);

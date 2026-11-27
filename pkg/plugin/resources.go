@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
@@ -26,24 +28,60 @@ type importRequest struct {
 	YAML string `json:"yaml"`
 }
 
+type handler func(context.Context, *backend.CallResourceRequest) (int, any)
+
 // CallResource serves the query editor:
 //
-//	POST generic/sample  fetch a URL once and detect its row sets
-//	POST generic/import  convert a YAML spec to the editor's JSON form
+//	POST generic/sample    fetch a URL once and detect its row sets
+//	POST generic/import    convert a YAML spec to the editor's JSON form
+//	GET  statcan/tables    ?q=   search Statistics Canada tables
+//	GET  statcan/table     ?pid= a table's dimensions and members
+//	GET  boc/series        ?q=   search Bank of Canada series and groups
+//	GET  ckan/datasets     ?portal=&q= search a CKAN catalog
 func (d *Datasource) CallResource(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
-	handlers := map[string]func(context.Context, *backend.CallResourceRequest) (int, any){
-		"generic/sample": d.handleSample,
-		"generic/import": d.handleImport,
+	routes := map[string]struct {
+		method string
+		h      handler
+	}{
+		"generic/sample": {http.MethodPost, d.handleSample},
+		"generic/import": {http.MethodPost, d.handleImport},
+		"statcan/tables": {http.MethodGet, searchHandler(func(ctx context.Context, q url.Values) (any, error) {
+			return d.statcan.SearchTables(ctx, q.Get("q"))
+		})},
+		"statcan/table": {http.MethodGet, searchHandler(func(ctx context.Context, q url.Values) (any, error) {
+			return d.statcan.TableMeta(ctx, q.Get("pid"))
+		})},
+		"boc/series": {http.MethodGet, searchHandler(func(ctx context.Context, q url.Values) (any, error) {
+			return d.boc.Search(ctx, q.Get("q"))
+		})},
+		"ckan/datasets": {http.MethodGet, searchHandler(func(ctx context.Context, q url.Values) (any, error) {
+			return d.ckan.Search(ctx, q.Get("portal"), q.Get("q"))
+		})},
 	}
-	h, ok := handlers[req.Path]
+	r, ok := routes[strings.Trim(req.Path, "/")]
 	if !ok {
 		return sendJSON(sender, http.StatusNotFound, errorBody("unknown resource "+req.Path))
 	}
-	if req.Method != http.MethodPost {
-		return sendJSON(sender, http.StatusMethodNotAllowed, errorBody("use POST"))
+	if req.Method != r.method {
+		return sendJSON(sender, http.StatusMethodNotAllowed, errorBody("use "+r.method))
 	}
-	status, body := h(ctx, req)
+	status, body := r.h(ctx, req)
 	return sendJSON(sender, status, body)
+}
+
+// searchHandler adapts a GET search to a handler; upstream failures are 502s.
+func searchHandler(fn func(context.Context, url.Values) (any, error)) handler {
+	return func(ctx context.Context, req *backend.CallResourceRequest) (int, any) {
+		u, err := url.Parse(req.URL)
+		if err != nil {
+			return http.StatusBadRequest, errorBody("invalid URL: " + err.Error())
+		}
+		out, err := fn(ctx, u.Query())
+		if err != nil {
+			return http.StatusBadGateway, errorBody(err.Error())
+		}
+		return http.StatusOK, out
+	}
 }
 
 func (d *Datasource) handleSample(ctx context.Context, req *backend.CallResourceRequest) (int, any) {

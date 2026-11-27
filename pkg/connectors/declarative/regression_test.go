@@ -163,3 +163,19 @@ func TestQueryPassesGrafanaInterval(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "step=30s", got.rawQuery)
 }
+
+func TestNormalizeSortsNewestFirstRows(t *testing.T) {
+	doc := map[string]interface{}{"items": []interface{}{
+		map[string]interface{}{"ts": "2026-01-03", "v": 3.0},
+		map[string]interface{}{"ts": "2026-01-01", "v": 1.0},
+		map[string]interface{}{"ts": "2026-01-02", "v": 2.0},
+	}}
+	spec := rowSpec("ts", "v")
+	spec.Response.List = "items[*]"
+	frames, err := declarative.NormalizeJSON(spec, doc)
+	require.NoError(t, err)
+	v0, _ := frames[0].Fields[1].ConcreteAt(0)
+	v2, _ := frames[0].Fields[1].ConcreteAt(2)
+	require.Equal(t, 1.0, v0)
+	require.Equal(t, 3.0, v2)
+}

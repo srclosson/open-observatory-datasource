@@ -145,6 +145,10 @@ func (c *columns) addRow(keys []string, vals []interface{}) {
 	}
 }
 
+// bookkeeping fields are row numbers and search columns that APIs (CKAN's
+// datastore) add to records; they are never the value to chart.
+var bookkeeping = map[string]bool{"_id": true, "_full_text": true, "_rank": true}
+
 func (c *columns) candidate(list, label string, rows int) (Candidate, bool) {
 	if len(c.order) == 0 {
 		return Candidate{}, false
@@ -158,7 +162,7 @@ func (c *columns) candidate(list, label string, rows int) (Candidate, bool) {
 		}
 	}
 	for _, f := range cand.Fields {
-		if f.Kind == "number" && f.Path != cand.Time {
+		if f.Kind == "number" && f.Path != cand.Time && !bookkeeping[f.Path] {
 			cand.Value = f.Path
 			break
 		}

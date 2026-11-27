@@ -100,3 +100,20 @@ func TestSampleReportsHTTPErrors(t *testing.T) {
 		&declarative.Spec{BaseURL: srv.URL}, connectors.ConnectorConfig{}, data.TimeRange{})
 	assert.ErrorContains(t, err, "HTTP 404: no such series")
 }
+
+func TestSampleTruncatesLargeCSV(t *testing.T) {
+	row := "2026-01-01,1\n"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/csv")
+		fmt.Fprint(w, "date,v\n")
+		for i := 0; i < (21<<20)/len(row); i++ {
+			fmt.Fprint(w, row)
+		}
+	}))
+	defer srv.Close()
+	c := generic.NewWithHTTPClient(srv.Client())
+	det, err := c.Sample(context.Background(), &declarative.Spec{BaseURL: srv.URL, Request: declarative.RequestSpec{Path: "/big.csv"}}, connectors.ConnectorConfig{}, data.TimeRange{})
+	require.NoError(t, err)
+	require.Equal(t, "csv", det.Format)
+	require.Equal(t, "date", det.Candidates[0].Time)
+}

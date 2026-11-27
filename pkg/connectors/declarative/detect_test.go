@@ -144,3 +144,10 @@ func TestParseTimestampYear(t *testing.T) {
 	_, err := declarative.ParseTimestamp("18500", "year")
 	assert.Error(t, err)
 }
+
+func TestDetectSkipsDatastoreRowIDs(t *testing.T) {
+	det, err := declarative.Detect("json", []byte(`{"result": {"records": [
+		{"_id": 1, "date": "2026-01-01", "cases": "12"}, {"_id": 2, "date": "2026-01-02", "cases": "15"}]}}`))
+	require.NoError(t, err)
+	require.Equal(t, "cases", det.Candidates[0].Value)
+}

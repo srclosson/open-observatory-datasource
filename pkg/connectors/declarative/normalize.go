@@ -135,6 +135,7 @@ func normalizeRows(spec *Spec, doc interface{}) ([]*data.Frame, error) {
 		for _, i := range idxs {
 			vals = append(vals, valueVals[i])
 		}
+		sortByTime(times, vals)
 
 		labels := data.Labels{}
 		for j, name := range labelNames {
@@ -298,4 +299,27 @@ func colIndex(header []string, name string) (int, error) {
 		}
 	}
 	return -1, fmt.Errorf("column %q not found in header; columns are: %s", name, strings.Join(header, ", "))
+}
+
+// sortByTime orders points oldest first (rows without a time last), since
+// many APIs list newest first and Grafana expects ascending time.
+func sortByTime(times []*time.Time, vals []interface{}) {
+	order := make([]int, len(times))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		ta, tb := times[order[a]], times[order[b]]
+		if ta == nil || tb == nil {
+			return ta != nil && tb == nil
+		}
+		return ta.Before(*tb)
+	})
+	t2 := make([]*time.Time, len(times))
+	v2 := make([]interface{}, len(vals))
+	for i, o := range order {
+		t2[i], v2[i] = times[o], vals[o]
+	}
+	copy(times, t2)
+	copy(vals, v2)
 }

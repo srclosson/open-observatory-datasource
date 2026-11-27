@@ -4,6 +4,9 @@ import { DataQuery } from '@grafana/schema';
 export const USGS_ID = 'usgs-earthquakes';
 export const GENERIC_ID = 'generic';
 export const DATACOMMONS_ID = 'datacommons';
+export const STATCAN_ID = 'statcan';
+export const BOC_ID = 'bankofcanada';
+export const CKAN_ID = 'ckan';
 
 /** Query model; mirrors queryModel in pkg/plugin/datasource.go. */
 export interface MyQuery extends DataQuery {
@@ -72,4 +75,31 @@ export interface MySecureJsonData {
   apiKey?: string;
   /** Google Data Commons key (apikeys.datacommons.org); read by pkg/connectors/datacommons. */
   dataCommonsApiKey?: string;
+}
+
+/** Response of GET resources/statcan/table (statcan.Table). */
+export interface StatCanTable {
+  productId: string;
+  number: string;
+  title: string;
+  frequency?: string;
+  start: string;
+  end: string;
+  dimensions: Array<{ position: number; name: string; members: Array<{ id: number; name: string; parent?: string }> }>;
+}
+
+/** Entry of GET resources/ckan/datasets (ckan.Dataset). */
+export interface CkanDataset {
+  id: string;
+  title: string;
+  organization?: string;
+  resources: CkanResource[];
+}
+
+export interface CkanResource {
+  id: string;
+  name: string;
+  format: string;
+  url: string;
+  datastore: boolean;
 }

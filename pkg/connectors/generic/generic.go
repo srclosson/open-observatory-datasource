@@ -7,6 +7,7 @@
 package generic
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -28,7 +29,7 @@ import (
 const ID = "generic"
 
 // maxSampleBytes caps how much of a response Sample reads.
-const maxSampleBytes = 5 << 20
+const maxSampleBytes = 20 << 20
 
 // Connector implements connectors.Connector. It is stateless: each query
 // builds its own declarative connector from that query's spec.
@@ -170,12 +171,18 @@ func (c *Connector) Sample(ctx context.Context, s *declarative.Spec, cfg connect
 		}
 		return nil, fmt.Errorf("the URL returned HTTP %d: %s", resp.StatusCode, snippet)
 	}
-	if len(body) > maxSampleBytes {
-		return nil, fmt.Errorf("response is larger than %d MB; narrow the request (e.g. a shorter time range)", maxSampleBytes>>20)
-	}
 	format := s.Response.Format
-	if format == "" && strings.Contains(resp.Header.Get("Content-Type"), "csv") {
+	if format == "" && (strings.Contains(resp.Header.Get("Content-Type"), "csv") || strings.HasSuffix(strings.ToLower(req.URL.Path), ".csv")) {
 		format = "csv"
+	}
+	if len(body) > maxSampleBytes {
+		// A CSV's first rows are a fair sample of a large file (catalog
+		// downloads often are); JSON can't be cut without breaking it.
+		cut := bytes.LastIndexByte(body[:maxSampleBytes], '\n')
+		if format != "csv" || cut <= 0 {
+			return nil, fmt.Errorf("response is larger than %d MB; narrow the request (e.g. a shorter time range)", maxSampleBytes>>20)
+		}
+		body = body[:cut+1]
 	}
 	return declarative.Detect(format, body)
 }

@@ -10,7 +10,10 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 
 	"github.com/openobservatory/openobservatory/pkg/connectors"
+	"github.com/openobservatory/openobservatory/pkg/connectors/boc"
+	"github.com/openobservatory/openobservatory/pkg/connectors/ckan"
 	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
+	"github.com/openobservatory/openobservatory/pkg/connectors/statcan"
 	"github.com/openobservatory/openobservatory/pkg/models"
 )
 
@@ -25,13 +28,16 @@ var (
 // connectors are registered first.
 func NewDatasource(_ context.Context, _ backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
 	RegisterBuiltins()
-	return &Datasource{generic: generic.New()}, nil
+	return &Datasource{generic: generic.New(), statcan: statcanConnector, boc: bocConnector, ckan: ckanConnector}, nil
 }
 
 // Datasource routes each query to the connector it names and serves the
 // query editor's resource endpoints (see resources.go).
 type Datasource struct {
 	generic *generic.Connector // runs "Fetch sample" for the generic editor
+	statcan *statcan.Connector // table search and metadata
+	boc     *boc.Connector     // series search
+	ckan    *ckan.Connector    // catalog search
 }
 
 // Dispose is called when the datasource settings change; nothing to clean up.

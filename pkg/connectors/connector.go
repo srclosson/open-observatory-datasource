@@ -87,3 +87,11 @@ type Connector interface {
 	Query(ctx context.Context, p QueryParams, cfg ConnectorConfig) ([]*data.Frame, error)
 	RecommendPanels(frames []*data.Frame) []PanelHint
 }
+
+// Option is one entry of a catalog search served to the query editor's
+// pickers (Grafana ComboboxOption shape).
+type Option struct {
+	Value       string `json:"value"`
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
