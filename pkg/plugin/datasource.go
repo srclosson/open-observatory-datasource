@@ -10,12 +10,14 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 
 	"github.com/openobservatory/openobservatory/pkg/connectors"
+	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
 	"github.com/openobservatory/openobservatory/pkg/models"
 )
 
 var (
 	_ backend.QueryDataHandler      = (*Datasource)(nil)
 	_ backend.CheckHealthHandler    = (*Datasource)(nil)
+	_ backend.CallResourceHandler   = (*Datasource)(nil)
 	_ instancemgmt.InstanceDisposer = (*Datasource)(nil)
 )
 
@@ -23,11 +25,14 @@ var (
 // connectors are registered first.
 func NewDatasource(_ context.Context, _ backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
 	RegisterBuiltins()
-	return &Datasource{}, nil
+	return &Datasource{generic: generic.New()}, nil
 }
 
-// Datasource routes each query to the connector it names.
-type Datasource struct{}
+// Datasource routes each query to the connector it names and serves the
+// query editor's resource endpoints (see resources.go).
+type Datasource struct {
+	generic *generic.Connector // runs "Fetch sample" for the generic editor
+}
 
 // Dispose is called when the datasource settings change; nothing to clean up.
 func (d *Datasource) Dispose() {}
@@ -45,6 +50,8 @@ func (d *Datasource) QueryData(ctx context.Context, req *backend.QueryDataReques
 type queryModel struct {
 	ConnectorID string            `json:"connectorId"`
 	Params      map[string]string `json:"params"`
+	// Spec is the generic connector's form-built spec, passed to it as JSON.
+	Spec json.RawMessage `json:"spec,omitempty"`
 }
 
 func (d *Datasource) query(ctx context.Context, pCtx backend.PluginContext, query backend.DataQuery) backend.DataResponse {
@@ -60,6 +67,15 @@ func (d *Datasource) query(ctx context.Context, pCtx backend.PluginContext, quer
 		return backend.ErrDataResponse(backend.StatusBadRequest, fmt.Sprintf("unknown connector %q", qm.ConnectorID))
 	}
 
+	params := qm.Params
+	if len(qm.Spec) > 0 && string(qm.Spec) != "null" {
+		params = make(map[string]string, len(qm.Params)+1)
+		for k, v := range qm.Params {
+			params[k] = v
+		}
+		params["spec"] = string(qm.Spec)
+	}
+
 	var cfg connectors.ConnectorConfig
 	if s := pCtx.DataSourceInstanceSettings; s != nil {
 		cfg.SecureJSONData = s.DecryptedSecureJSONData
@@ -67,7 +83,7 @@ func (d *Datasource) query(ctx context.Context, pCtx backend.PluginContext, quer
 
 	frames, err := c.Query(ctx, connectors.QueryParams{
 		ConnectorID: qm.ConnectorID,
-		Params:      qm.Params,
+		Params:      params,
 		TimeRange:   data.TimeRange{From: query.TimeRange.From, To: query.TimeRange.To},
 		Interval:    connectors.Interval{Duration: query.Interval},
 	}, cfg)

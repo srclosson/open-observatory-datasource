@@ -99,3 +99,12 @@ func TestBuiltinsRegistered(t *testing.T) {
 		require.True(t, ok, id)
 	}
 }
+
+func TestQueryDataPassesFormSpecToConnector(t *testing.T) {
+	fake := &fakeConnector{id: "test-spec"}
+	connectors.Register(fake)
+	res := runQuery(t, `{"connectorId": "test-spec", "params": {"a": "1"}, "spec": {"baseUrl": "https://x.org"}}`)
+	require.NoError(t, res.Error)
+	require.JSONEq(t, `{"baseUrl": "https://x.org"}`, fake.got.Params["spec"])
+	require.Equal(t, "1", fake.got.Params["a"])
+}

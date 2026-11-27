@@ -1,12 +1,19 @@
-// Package generic implements the built-in generic HTTP/JSON/CSV connector:
-// it runs a user-supplied connector spec (YAML, pasted into the `spec` query
-// parameter) through the declarative runtime. It never fetches a spec by URL
-// (SSRF safety) — users paste the YAML directly.
+// Package generic implements the built-in generic HTTP/JSON/CSV connector: it
+// runs a user-built connector spec through the declarative runtime. The query
+// editor builds the spec as JSON from a form (with help from Sample); YAML is
+// still accepted for imported specs. User URLs are fetched with a netguard
+// client, so internal addresses are refused (SSRF protection), and specs are
+// never fetched by URL.
 package generic
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/data"
@@ -14,20 +21,26 @@ import (
 
 	"github.com/openobservatory/openobservatory/pkg/connectors"
 	"github.com/openobservatory/openobservatory/pkg/connectors/declarative"
+	"github.com/openobservatory/openobservatory/pkg/netguard"
 )
 
 // ID is the registry id of the built-in generic connector.
 const ID = "generic"
 
-// Connector implements connectors.Connector by wrapping a declarative.Connector
-// built from the user's spec on each query.
+// maxSampleBytes caps how much of a response Sample reads.
+const maxSampleBytes = 5 << 20
+
+// Connector implements connectors.Connector. It is stateless: each query
+// builds its own declarative connector from that query's spec.
 type Connector struct {
-	inner *declarative.Connector
+	client *http.Client
 }
 
-// New creates the generic connector. It has no state of its own; the inner
-// declarative connector is built lazily from the first query's spec.
-func New() *Connector { return &Connector{} }
+// New creates the generic connector with an SSRF-guarded HTTP client.
+func New() *Connector { return NewWithHTTPClient(netguard.NewClient(10 * time.Second)) }
+
+// NewWithHTTPClient creates the connector with a specific client (tests).
+func NewWithHTTPClient(c *http.Client) *Connector { return &Connector{client: c} }
 
 func (c *Connector) ID() string { return ID }
 
@@ -36,60 +49,84 @@ func (c *Connector) Metadata() connectors.ConnectorMetadata {
 	return connectors.ConnectorMetadata{
 		ID:          ID,
 		Name:        "Generic HTTP/JSON/CSV",
-		Description: "Runs a user-supplied connector spec (YAML) against any HTTP/JSON/CSV endpoint.",
+		Description: "Charts any public HTTP endpoint that returns JSON or CSV.",
 		Semantics:   connectors.SemanticsGauge,
 		CacheTTL:    time.Minute,
 		Timeout:     10 * time.Second,
 	}
 }
 
-// buildInner parses the user's spec YAML, validates it, and builds the inner
-// declarative connector. It returns the connector plus the pass-through
-// query params (spec/specUrl stripped, apiKey injected from secure data).
-func (c *Connector) buildInner(p connectors.QueryParams, cfg connectors.ConnectorConfig) (*declarative.Connector, map[string]string, error) {
-	specYAML, ok := p.Params["spec"]
-	if !ok || specYAML == "" {
-		return nil, nil, fmt.Errorf("the generic connector requires a `spec` parameter containing the connector YAML")
-	}
-
+// ParseSpec decodes a spec from JSON (what the query editor sends) or YAML
+// (imported specs). It does not validate.
+func ParseSpec(text string) (*declarative.Spec, error) {
 	var s declarative.Spec
-	if err := yaml.Unmarshal([]byte(specYAML), &s); err != nil {
-		return nil, nil, fmt.Errorf("parse spec YAML: %w", err)
+	trimmed := strings.TrimSpace(text)
+	if strings.HasPrefix(trimmed, "{") {
+		if err := json.Unmarshal([]byte(trimmed), &s); err != nil {
+			return nil, fmt.Errorf("parse spec JSON: %w", err)
+		}
+		return &s, nil
 	}
+	if err := yaml.Unmarshal([]byte(trimmed), &s); err != nil {
+		return nil, fmt.Errorf("parse spec YAML: %w", err)
+	}
+	return &s, nil
+}
 
-	// Force the ID so user specs cannot collide with registry ids.
-	s.ID = ID
-	if err := s.Validate(); err != nil {
+// buildInner validates the query's spec and builds a declarative connector for
+// it, plus the pass-through params (spec/specUrl stripped, apiKey injected so
+// a spec can use ${apiKey}).
+func (c *Connector) buildInner(p connectors.QueryParams, cfg connectors.ConnectorConfig) (*declarative.Connector, map[string]string, error) {
+	if p.Params["specUrl"] != "" {
+		return nil, nil, fmt.Errorf("specUrl is not supported (SSRF safety); build the spec in the query editor instead")
+	}
+	text := p.Params["spec"]
+	if strings.TrimSpace(text) == "" {
+		return nil, nil, fmt.Errorf("the generic connector needs a URL plus time and value fields; fill them in the query editor")
+	}
+	s, err := ParseSpec(text)
+	if err != nil {
 		return nil, nil, err
 	}
-
-	inner, err := declarative.New(&s)
+	s.ID = ID // user specs cannot collide with registry ids
+	if s.Name == "" {
+		if u, err := url.Parse(s.BaseURL); err == nil {
+			s.Name = u.Host
+		}
+	}
+	if err := checkURL(s.BaseURL); err != nil {
+		return nil, nil, err
+	}
+	inner, err := declarative.NewWithClient(s, c.client)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	// Pass-through params: strip spec/specUrl (they must not leak into the
-	// upstream query string), and inject apiKey from secure data.
 	pass := make(map[string]string, len(p.Params))
 	for k, v := range p.Params {
-		if k == "spec" || k == "specUrl" {
-			continue
+		if k != "spec" && k != "specUrl" {
+			pass[k] = v
 		}
-		pass[k] = v
 	}
 	if key := cfg.SecureJSONData["apiKey"]; key != "" {
 		pass["apiKey"] = key
 	}
-
-	c.inner = inner
 	return inner, pass, nil
+}
+
+func checkURL(raw string) error {
+	if raw == "" {
+		return fmt.Errorf("enter a URL")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return fmt.Errorf("URL %q must be an absolute http(s) URL", raw)
+	}
+	return nil
 }
 
 // Query executes the user's spec against the upstream endpoint.
 func (c *Connector) Query(ctx context.Context, p connectors.QueryParams, cfg connectors.ConnectorConfig) ([]*data.Frame, error) {
-	if p.Params["specUrl"] != "" {
-		return nil, fmt.Errorf("specUrl is not supported (SSRF safety); paste the connector YAML into the `spec` parameter instead of a URL")
-	}
 	inner, pass, err := c.buildInner(p, cfg)
 	if err != nil {
 		return nil, err
@@ -102,55 +139,71 @@ func (c *Connector) Query(ctx context.Context, p connectors.QueryParams, cfg con
 	}, cfg)
 }
 
-// ValidateConfig accepts an empty config or one with only the optional apiKey.
-func (c *Connector) ValidateConfig(cfg connectors.ConnectorConfig) error {
-	for k := range cfg.SecureJSONData {
-		if k != "apiKey" {
-			return fmt.Errorf("unknown secure parameter %q; only apiKey is supported", k)
+// Sample fetches the spec's URL once (with apiKey available as ${apiKey})
+// and returns the row sets found in the response, for the query editor.
+// Only the request and response.format parts of the spec are used.
+func (c *Connector) Sample(ctx context.Context, s *declarative.Spec, cfg connectors.ConnectorConfig, tr data.TimeRange) (*declarative.Detection, error) {
+	if err := checkURL(s.BaseURL); err != nil {
+		return nil, err
+	}
+	params := map[string]string{}
+	if key := cfg.SecureJSONData["apiKey"]; key != "" {
+		params["apiKey"] = key
+	}
+	req, err := s.BuildRequest(ctx, params, tr, connectors.Interval{Duration: time.Hour})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("fetch sample: %w", err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSampleBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read sample: %w", err)
+	}
+	if resp.StatusCode >= 400 {
+		snippet := strings.TrimSpace(string(body))
+		if len(snippet) > 200 {
+			snippet = snippet[:200] + "…"
 		}
+		return nil, fmt.Errorf("the URL returned HTTP %d: %s", resp.StatusCode, snippet)
 	}
-	return nil
-}
-
-// HealthCheck delegates to the last-built inner connector, or returns a
-// guidance message if no spec has been queried yet.
-func (c *Connector) HealthCheck(ctx context.Context) (connectors.Health, error) {
-	if c.inner != nil {
-		return c.inner.HealthCheck(ctx)
+	if len(body) > maxSampleBytes {
+		return nil, fmt.Errorf("response is larger than %d MB; narrow the request (e.g. a shorter time range)", maxSampleBytes>>20)
 	}
-	return connectors.Health{
-		Status:  "ok",
-		Message: "Generic connector is ready; set the `spec` query parameter to configure it",
-	}, nil
+	format := s.Response.Format
+	if format == "" && strings.Contains(resp.Header.Get("Content-Type"), "csv") {
+		format = "csv"
+	}
+	return declarative.Detect(format, body)
 }
 
-// DiscoverParameters returns nil — the generic connector's parameters are
-// whatever the user's spec declares, discovered at query time.
-func (c *Connector) DiscoverParameters(ctx context.Context) []connectors.Parameter {
-	return nil
+// ValidateConfig accepts any secure settings; only apiKey is used.
+func (c *Connector) ValidateConfig(connectors.ConnectorConfig) error { return nil }
+
+// HealthCheck has nothing to check until a query supplies a URL.
+func (c *Connector) HealthCheck(context.Context) (connectors.Health, error) {
+	return connectors.Health{Status: "ok", Message: "Generic connector is ready; configure it per query"}, nil
 }
 
-// DiscoverSeries delegates to the last-built inner connector.
+// DiscoverParameters returns nil: everything lives in the per-query spec.
+func (c *Connector) DiscoverParameters(context.Context) []connectors.Parameter { return nil }
+
+// DiscoverSeries runs the query and reports one series per frame.
 func (c *Connector) DiscoverSeries(ctx context.Context, p connectors.QueryParams) ([]connectors.SeriesInfo, error) {
-	if p.Params["specUrl"] != "" {
-		return nil, fmt.Errorf("specUrl is not supported (SSRF safety); paste the connector YAML into the `spec` parameter instead of a URL")
-	}
 	inner, pass, err := c.buildInner(p, connectors.ConnectorConfig{})
 	if err != nil {
 		return nil, err
 	}
-	return inner.DiscoverSeries(ctx, connectors.QueryParams{
-		ConnectorID: ID,
-		Params:      pass,
-		TimeRange:   p.TimeRange,
-		Interval:    p.Interval,
-	})
+	return inner.DiscoverSeries(ctx, connectors.QueryParams{ConnectorID: ID, Params: pass, TimeRange: p.TimeRange, Interval: p.Interval})
 }
 
-// RecommendPanels delegates to the last-built inner connector.
-func (c *Connector) RecommendPanels(frames []*data.Frame) []connectors.PanelHint {
-	if c.inner == nil {
-		return nil
+// RecommendPanels suggests panels that suit arbitrary time series.
+func (c *Connector) RecommendPanels([]*data.Frame) []connectors.PanelHint {
+	return []connectors.PanelHint{
+		{PanelID: "timeseries", Reason: "Plot the extracted values over time"},
+		{PanelID: "table", Reason: "Inspect the extracted rows"},
 	}
-	return c.inner.RecommendPanels(frames)
 }

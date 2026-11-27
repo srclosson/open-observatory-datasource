@@ -138,6 +138,19 @@ func TestQueryBodyUsesParameterDefaults(t *testing.T) {
 	require.Equal(t, `{"city": "paris"}`, got.body)
 }
 
+func TestQuerySendsDefaultUserAgent(t *testing.T) {
+	var ua string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ua = r.Header.Get("User-Agent")
+		fmt.Fprint(w, `{"items": [{"ts": 1767225600, "v": 1}]}`)
+	}))
+	t.Cleanup(srv.Close)
+	c := newConnector(t, "id: ua\nname: UA\nbase_url: "+srv.URL+"\nrequest: {path: /q}\n"+rowsResponse)
+	_, err := c.Query(context.Background(), connectors.QueryParams{}, connectors.ConnectorConfig{})
+	require.NoError(t, err)
+	require.Equal(t, declarative.UserAgent, ua)
+}
+
 func TestQueryPassesGrafanaInterval(t *testing.T) {
 	var got capture
 	srv := captureServer(t, &got)

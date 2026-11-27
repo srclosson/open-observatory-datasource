@@ -1,7 +1,6 @@
 package declarative
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -23,17 +22,19 @@ type Connector struct {
 	httpClient *http.Client
 }
 
-// New creates a new declarative connector.
+// New creates a new declarative connector with a plain HTTP client. Use it
+// for trusted specs (shipped YAMLs); user-supplied specs go through
+// NewWithClient with a netguard client.
 func New(spec *Spec) (*Connector, error) {
+	return NewWithClient(spec, &http.Client{Timeout: spec.ToMetadata().Timeout})
+}
+
+// NewWithClient creates a declarative connector that uses client.
+func NewWithClient(spec *Spec, client *http.Client) (*Connector, error) {
 	if err := spec.Validate(); err != nil {
 		return nil, err
 	}
-	return &Connector{
-		spec: spec,
-		httpClient: &http.Client{
-			Timeout: spec.ToMetadata().Timeout,
-		},
-	}, nil
+	return &Connector{spec: spec, httpClient: client}, nil
 }
 
 // ID returns the connector ID.
@@ -43,76 +44,14 @@ func (c *Connector) ID() string {
 
 // Query executes a query against the configured data source.
 func (c *Connector) Query(ctx context.Context, params connectors.QueryParams, cfg connectors.ConnectorConfig) ([]*data.Frame, error) {
-	// 1. Expand request path and params
 	// Grafana's $__interval; fall back to 1h when the caller didn't set one.
 	interval := params.Interval
 	if interval.Duration <= 0 {
 		interval = connectors.Interval{Duration: time.Hour}
 	}
-
-	// Effective params: spec parameter defaults, overridden by user params.
-	// This lets a shipped YAML work with no query params at all.
-	effective := make(map[string]string, len(c.spec.Parameters)+len(params.Params))
-	for _, p := range c.spec.Parameters {
-		effective[p.Name] = p.Default
-	}
-	for k, v := range params.Params {
-		effective[k] = v
-	}
-
-	expandedPath, err := Expand(c.spec.Request.Path, effective, params.TimeRange, interval)
+	req, err := c.spec.BuildRequest(ctx, params.Params, params.TimeRange, interval)
 	if err != nil {
-		return nil, fmt.Errorf("expand request path: %w", err)
-	}
-
-	// Build the query string from the spec's request.params only. A user param
-	// with the same key overrides that entry; every other user param reaches
-	// the request only through ${name} templates, so path-only params and the
-	// generic connector's apiKey never leak into the URL.
-	queryValues := url.Values{}
-	for k, tmpl := range c.spec.Request.Params {
-		if v, ok := params.Params[k]; ok {
-			queryValues.Set(k, v)
-			continue
-		}
-		ev, err := Expand(tmpl, effective, params.TimeRange, interval)
-		if err != nil {
-			return nil, fmt.Errorf("expand param %q: %w", k, err)
-		}
-		queryValues.Set(k, ev)
-	}
-
-	// Construct full URL.
-	fullURL := c.spec.BaseURL + expandedPath
-	if len(queryValues) > 0 {
-		if strings.Contains(fullURL, "?") {
-			fullURL += "&" + queryValues.Encode()
-		} else {
-			fullURL += "?" + queryValues.Encode()
-		}
-	}
-
-	// 2. Prepare request.
-	var body io.Reader
-	if c.spec.Request.Method != "" && strings.ToUpper(c.spec.Request.Method) != "GET" {
-		eb, err := Expand(c.spec.Request.Body, effective, params.TimeRange, interval)
-		if err != nil {
-			return nil, fmt.Errorf("expand request body: %w", err)
-		}
-		body = bytes.NewBufferString(eb)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, c.spec.Request.Method, fullURL, body)
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-
-	// Set headers.
-	for k, v := range c.spec.Request.Headers {
-		req.Header.Set(k, v)
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		return nil, err
 	}
 
 	// 3. Execute.
@@ -290,4 +229,84 @@ func RegisterFromDir(dir string) error {
 		}
 	}
 	return nil
+}
+
+// UserAgent is sent on every declarative request unless the spec sets one.
+const UserAgent = "OpenObservatory-Grafana-Datasource/1.0 (Grafana plugin; open data dashboards)"
+
+// BuildRequest expands the spec's request templates (path, params, headers,
+// body) into an HTTP request. Parameter defaults fill unset ${name}s. The
+// query string comes from request.params only: a user param with the same
+// key overrides that entry, and any other user param reaches the request only
+// through ${name} templates, so path-only params and the generic connector's
+// apiKey never leak into the URL.
+func (s *Spec) BuildRequest(ctx context.Context, params map[string]string, tr data.TimeRange, interval connectors.Interval) (*http.Request, error) {
+	effective := make(map[string]string, len(s.Parameters)+len(params))
+	for _, p := range s.Parameters {
+		effective[p.Name] = p.Default
+	}
+	for k, v := range params {
+		effective[k] = v
+	}
+	expand := func(what, tmpl string) (string, error) {
+		v, err := Expand(tmpl, effective, tr, interval)
+		if err != nil {
+			return "", fmt.Errorf("expand %s: %w", what, err)
+		}
+		return v, nil
+	}
+
+	path, err := expand("request path", s.Request.Path)
+	if err != nil {
+		return nil, err
+	}
+	queryValues := url.Values{}
+	for k, tmpl := range s.Request.Params {
+		if v, ok := params[k]; ok {
+			queryValues.Set(k, v)
+			continue
+		}
+		ev, err := expand(fmt.Sprintf("param %q", k), tmpl)
+		if err != nil {
+			return nil, err
+		}
+		queryValues.Set(k, ev)
+	}
+	fullURL := s.BaseURL + path
+	if len(queryValues) > 0 {
+		sep := "?"
+		if strings.Contains(fullURL, "?") {
+			sep = "&"
+		}
+		fullURL += sep + queryValues.Encode()
+	}
+
+	var body io.Reader
+	if s.Request.Method != "" && !strings.EqualFold(s.Request.Method, http.MethodGet) {
+		eb, err := expand("request body", s.Request.Body)
+		if err != nil {
+			return nil, err
+		}
+		body = strings.NewReader(eb)
+	}
+	req, err := http.NewRequestWithContext(ctx, s.Request.Method, fullURL, body)
+	if err != nil {
+		return nil, fmt.Errorf("create request: %w", err)
+	}
+	for k, tmpl := range s.Request.Headers {
+		v, err := expand(fmt.Sprintf("header %q", k), tmpl)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set(k, v)
+	}
+	// Some public APIs (e.g. Wikimedia) reject requests without a descriptive
+	// User-Agent; specs can still set their own.
+	if req.Header.Get("User-Agent") == "" {
+		req.Header.Set("User-Agent", UserAgent)
+	}
+	if body != nil && req.Header.Get("Content-Type") == "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return req, nil
 }

@@ -239,14 +239,14 @@ func extractRows(doc interface{}, path string) ([]interface{}, error) {
 	return nodes, nil
 }
 
-// NormalizeCSV builds a data frame from raw CSV bytes: the first record is a
-// header, and the columns named by the spec's timestamp and value paths are
-// extracted row by row.
+// NormalizeCSV builds data frames from raw CSV bytes. The first record is
+// the header; each row becomes an object keyed by column name (numeric
+// cells as numbers, empty cells as null) and goes through the same row
+// normalizer as JSON, so timestamp, value and label paths are column names.
 func NormalizeCSV(spec *Spec, b []byte) ([]*data.Frame, error) {
 	if err := checkSpec(spec); err != nil {
 		return nil, err
 	}
-
 	r := csv.NewReader(bytes.NewReader(b))
 	r.FieldsPerRecord = -1
 	records, err := r.ReadAll()
@@ -256,48 +256,39 @@ func NormalizeCSV(spec *Spec, b []byte) ([]*data.Frame, error) {
 	if len(records) < 2 {
 		return nil, fmt.Errorf("csv document has no data rows")
 	}
-
 	header, rows := records[0], records[1:]
-	tsCol, err := colIndex(header, spec.Response.Timestamp.Path)
-	if err != nil {
-		return nil, fmt.Errorf("timestamp: %w", err)
-	}
-	valCol, err := colIndex(header, spec.Response.Value.Path)
-	if err != nil {
-		return nil, fmt.Errorf("value: %w", err)
-	}
-
-	n := len(rows)
-	times := make([]*time.Time, 0, n)
-	vals := make([]interface{}, 0, n)
-	for i, row := range rows {
-		if tsCol < len(row) && row[tsCol] != "" {
-			t, err := ParseTimestamp(row[tsCol], spec.Response.Timestamp.Format)
-			if err != nil {
-				return nil, fmt.Errorf("csv row %d: %w", i+2, err)
-			}
-			tt := t
-			times = append(times, &tt)
-		} else {
-			times = append(times, nil)
+	for _, p := range append([]string{spec.Response.Timestamp.Path, spec.Response.Value.Path}, labelPaths(spec)...) {
+		if _, err := colIndex(header, p); err != nil {
+			return nil, err
 		}
-
-		var v interface{}
-		if valCol < len(row) && row[valCol] != "" {
-			if f, err := strconv.ParseFloat(row[valCol], 64); err == nil {
-				v = f
-			} else {
-				v = row[valCol]
-			}
-		}
-		vals = append(vals, v)
 	}
+	doc := make([]interface{}, 0, len(rows))
+	for _, row := range rows {
+		obj := make(map[string]interface{}, len(header))
+		for j, h := range header {
+			var v interface{}
+			if j < len(row) && row[j] != "" {
+				if f, err := strconv.ParseFloat(row[j], 64); err == nil {
+					v = f
+				} else {
+					v = row[j]
+				}
+			}
+			obj[strings.TrimSpace(h)] = v
+		}
+		doc = append(doc, obj)
+	}
+	rowSpec := *spec
+	rowSpec.Response.List = "[*]"
+	return normalizeRows(&rowSpec, doc)
+}
 
-	frame := data.NewFrame("default",
-		data.NewField("Time", nil, times),
-		data.NewField("Value", nil, coerceValues(vals)),
-	)
-	return []*data.Frame{frame}, nil
+func labelPaths(spec *Spec) []string {
+	out := make([]string, 0, len(spec.Response.Labels))
+	for _, l := range spec.Response.Labels {
+		out = append(out, l.Path)
+	}
+	return out
 }
 
 func colIndex(header []string, name string) (int, error) {
@@ -306,5 +297,5 @@ func colIndex(header []string, name string) (int, error) {
 			return i, nil
 		}
 	}
-	return -1, fmt.Errorf("column %q not found in header", name)
+	return -1, fmt.Errorf("column %q not found in header; columns are: %s", name, strings.Join(header, ", "))
 }

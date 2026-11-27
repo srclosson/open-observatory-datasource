@@ -16,65 +16,65 @@ import (
 
 // Spec is a declarative connector definition loaded from YAML.
 type Spec struct {
-	ID          string          `yaml:"id"`
-	Name        string          `yaml:"name"`
-	Description string          `yaml:"description"`
-	DocsURL     string          `yaml:"docs_url"`
-	BaseURL     string          `yaml:"base_url"`
-	Defaults    Defaults        `yaml:"defaults"`
-	Request     RequestSpec     `yaml:"request"`
-	Response    ResponseSpec    `yaml:"response"`
-	Metadata    MetadataSpec    `yaml:"metadata"`
-	Parameters  []ParameterSpec `yaml:"parameters"`
-	Panels      []PanelSpec     `yaml:"panels"`
-	Curiosity   string          `yaml:"curiosity"`
+	ID          string          `yaml:"id" json:"id,omitempty"`
+	Name        string          `yaml:"name" json:"name,omitempty"`
+	Description string          `yaml:"description" json:"description,omitempty"`
+	DocsURL     string          `yaml:"docs_url" json:"docsUrl,omitempty"`
+	BaseURL     string          `yaml:"base_url" json:"baseUrl,omitempty"`
+	Defaults    Defaults        `yaml:"defaults" json:"defaults,omitempty"`
+	Request     RequestSpec     `yaml:"request" json:"request,omitempty"`
+	Response    ResponseSpec    `yaml:"response" json:"response,omitempty"`
+	Metadata    MetadataSpec    `yaml:"metadata" json:"metadata,omitempty"`
+	Parameters  []ParameterSpec `yaml:"parameters" json:"parameters,omitempty"`
+	Panels      []PanelSpec     `yaml:"panels" json:"panels,omitempty"`
+	Curiosity   string          `yaml:"curiosity" json:"curiosity,omitempty"`
 }
 
 type Defaults struct {
-	CacheTTLSeconds int `yaml:"cache_ttl"`  // default 60
-	RateLimit       int `yaml:"rate_limit"` // default 2 (req/s)
-	TimeoutSeconds  int `yaml:"timeout"`    // default 10
+	CacheTTLSeconds int `yaml:"cache_ttl" json:"cacheTtl,omitempty"`   // default 60
+	RateLimit       int `yaml:"rate_limit" json:"rateLimit,omitempty"` // default 2 (req/s)
+	TimeoutSeconds  int `yaml:"timeout" json:"timeout,omitempty"`      // default 10
 }
 
 type RequestSpec struct {
-	Method  string            `yaml:"method"` // default GET
-	Path    string            `yaml:"path"`
-	Params  map[string]string `yaml:"params"` // template strings
-	Headers map[string]string `yaml:"headers"`
-	Body    string            `yaml:"body"`
+	Method  string            `yaml:"method" json:"method,omitempty"` // default GET
+	Path    string            `yaml:"path" json:"path,omitempty"`
+	Params  map[string]string `yaml:"params" json:"params,omitempty"` // template strings
+	Headers map[string]string `yaml:"headers" json:"headers,omitempty"`
+	Body    string            `yaml:"body" json:"body,omitempty"`
 }
 
 type ResponseSpec struct {
-	Format    string               `yaml:"format"` // "json" | "csv" | "geojson"
-	List      string               `yaml:"list"`   // optional list path (e.g. items[*])
-	Timestamp FieldSpec            `yaml:"timestamp"`
-	Value     FieldSpec            `yaml:"value"`
-	Labels    map[string]FieldSpec `yaml:"labels"` // labelName -> extraction
+	Format    string               `yaml:"format" json:"format,omitempty"` // "json" | "csv" | "geojson"
+	List      string               `yaml:"list" json:"list,omitempty"`     // optional list path (e.g. items[*])
+	Timestamp FieldSpec            `yaml:"timestamp" json:"timestamp,omitempty"`
+	Value     FieldSpec            `yaml:"value" json:"value,omitempty"`
+	Labels    map[string]FieldSpec `yaml:"labels" json:"labels,omitempty"` // labelName -> extraction
 }
 
 type FieldSpec struct {
-	Path   string `yaml:"path"`
-	Format string `yaml:"format"` // timestamps only: "date-iso"|"date"|"epoch"|"epoch-ms"|"yyyyMMddHH"
+	Path   string `yaml:"path" json:"path,omitempty"`
+	Format string `yaml:"format" json:"format,omitempty"` // timestamps only: "date-iso"|"date"|"epoch"|"epoch-ms"|"yyyyMMddHH"|"year"
 }
 
 type MetadataSpec struct {
-	Unit      string `yaml:"unit"`
-	Semantics string `yaml:"semantics"`
-	Frequency string `yaml:"frequency"`
+	Unit      string `yaml:"unit" json:"unit,omitempty"`
+	Semantics string `yaml:"semantics" json:"semantics,omitempty"`
+	Frequency string `yaml:"frequency" json:"frequency,omitempty"`
 }
 
 type ParameterSpec struct {
-	Name        string   `yaml:"name"`
-	Description string   `yaml:"description"`
-	Type        string   `yaml:"type"`
-	Default     string   `yaml:"default"`
-	Options     []string `yaml:"options"`
+	Name        string   `yaml:"name" json:"name,omitempty"`
+	Description string   `yaml:"description" json:"description,omitempty"`
+	Type        string   `yaml:"type" json:"type,omitempty"`
+	Default     string   `yaml:"default" json:"default,omitempty"`
+	Options     []string `yaml:"options" json:"options,omitempty"`
 }
 
 type PanelSpec struct {
-	Panel       string                 `yaml:"panel"`
-	FieldConfig map[string]interface{} `yaml:"field_config"`
-	Reason      string                 `yaml:"reason"`
+	Panel       string                 `yaml:"panel" json:"panel,omitempty"`
+	FieldConfig map[string]interface{} `yaml:"field_config" json:"fieldConfig,omitempty"`
+	Reason      string                 `yaml:"reason" json:"reason,omitempty"`
 }
 
 // LoadSpec parses a declarative connector spec from r and validates it.
@@ -212,7 +212,8 @@ func (s *Spec) ToMetadata() connectors.ConnectorMetadata {
 	}
 }
 
-// ParseTimestamp parses a value into a time. Format "date-iso" is RFC3339,
+// ParseTimestamp parses a value into a time. Format "date-iso" is RFC3339
+// (or a zone-less date-time, read as UTC),
 // "date" YYYY-MM-DD (UTC midnight), "yyyyMMddHH" the compact 2026010215
 // (e.g. Wikimedia pageviews), "epoch" a seconds float, "epoch-ms" a
 // milliseconds float. With no format it tries date-iso, then a number
@@ -237,11 +238,12 @@ func ParseTimestamp(v interface{}, format string) (time.Time, error) {
 		if !ok {
 			return time.Time{}, fmt.Errorf("timestamp format date-iso needs a string, got %T", v)
 		}
-		t, err := time.Parse(time.RFC3339, s)
-		if err != nil {
-			return time.Time{}, fmt.Errorf("parse %q as RFC3339: %v", s, err)
+		for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04"} {
+			if t, err := time.Parse(layout, s); err == nil {
+				return t.UTC(), nil
+			}
 		}
-		return t.UTC(), nil
+		return time.Time{}, fmt.Errorf("parse %q as an ISO 8601 date-time", s)
 	case "date":
 		s, ok := v.(string)
 		if !ok {
@@ -267,6 +269,29 @@ func ParseTimestamp(v interface{}, format string) (time.Time, error) {
 		}
 		ms := int64(f)
 		return time.Unix(ms/1000, (ms%1000)*int64(time.Millisecond)).UTC(), nil
+	case "year":
+		// A bare year (string or number), e.g. "1850" -> 1850-01-01 UTC.
+		var y int
+		switch n := v.(type) {
+		case float64:
+			if n != float64(int(n)) {
+				return time.Time{}, fmt.Errorf("year %v is not a whole number", n)
+			}
+			y = int(n)
+		case string:
+			s := strings.TrimSpace(n)
+			parsed, err := strconv.Atoi(s)
+			if err != nil || len(s) != 4 {
+				return time.Time{}, fmt.Errorf("parse %q as a four-digit year", n)
+			}
+			y = parsed
+		default:
+			return time.Time{}, fmt.Errorf("timestamp format year needs a number or string, got %T", v)
+		}
+		if y < 1000 || y > 2999 {
+			return time.Time{}, fmt.Errorf("year %d out of range", y)
+		}
+		return time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC), nil
 	case "yyyyMMddHH":
 		s, ok := v.(string)
 		if !ok {

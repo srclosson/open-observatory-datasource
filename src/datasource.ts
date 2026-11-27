@@ -1,7 +1,8 @@
 import { DataSourceInstanceSettings, CoreApp, ScopedVars } from '@grafana/data';
 import { DataSourceWithBackend, getTemplateSrv } from '@grafana/runtime';
 
-import { MyQuery, MyDataSourceOptions, DEFAULT_QUERY } from './types';
+import { MyQuery, MyDataSourceOptions, DEFAULT_QUERY, GENERIC_ID } from './types';
+import { isRunnable } from './genericSpec';
 
 // Params passed through untouched: the generic connector's YAML spec uses its
 // own $__from/$__to macros, which Grafana's template service would replace.
@@ -30,7 +31,11 @@ export class DataSource extends DataSourceWithBackend<MyQuery, MyDataSourceOptio
   }
 
   filterQuery(query: MyQuery): boolean {
-    // Don't run a query until a connector is chosen.
+    // Don't run a query until a connector is chosen, and don't run the generic
+    // connector until its form has a URL, time and value (or a legacy YAML spec).
+    if (query.connectorId === GENERIC_ID) {
+      return isRunnable(query.spec) || Boolean(query.params?.spec);
+    }
     return !!query.connectorId;
   }
 }

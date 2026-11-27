@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
-import { Combobox, ComboboxOption, InlineField, Input, Stack, TextArea } from '@grafana/ui';
+import { Combobox, ComboboxOption, InlineField, Input, Stack } from '@grafana/ui';
 import { QueryEditorProps } from '@grafana/data';
 import { DataSource } from '../datasource';
+import { GenericEditor } from './GenericEditor';
 import { DATACOMMONS_ID, DEFAULT_QUERY, GENERIC_ID, MyDataSourceOptions, MyQuery, USGS_ID } from '../types';
 
 type Props = QueryEditorProps<DataSource, MyQuery, MyDataSourceOptions>;
@@ -46,15 +47,7 @@ const DEFAULT_PARAMS: Record<string, Record<string, string>> = {
   [DATACOMMONS_ID]: { variable: 'Count_Person', places: 'country/USA, country/IND, country/CHN' },
 };
 
-const SPEC_PLACEHOLDER = `base_url: https://example.org
-request: {path: /data}
-response:
-  format: json
-  list: items[*]
-  timestamp: {path: ts, format: epoch}
-  value: {path: v}`;
-
-export function QueryEditor({ query, onChange, onRunQuery }: Props) {
+export function QueryEditor({ query, onChange, onRunQuery, datasource, range }: Props) {
   // Grafana doesn't always pass getDefaultQuery() into the editor (e.g. when the
   // datasource is picked on a new panel), so fill the defaults in here too.
   const connectorId = query.connectorId ?? DEFAULT_QUERY.connectorId!;
@@ -133,21 +126,13 @@ export function QueryEditor({ query, onChange, onRunQuery }: Props) {
         </Stack>
       )}
       {connectorId === GENERIC_ID && (
-        <InlineField
-          label="Spec (YAML)"
-          labelWidth={14}
-          grow
-          tooltip="Connector spec run against base_url. Runs when the field loses focus."
-        >
-          <TextArea
-            id="query-editor-spec"
-            rows={10}
-            value={params.spec ?? ''}
-            placeholder={SPEC_PLACEHOLDER}
-            onChange={(e) => onChange({ ...query, params: { ...params, spec: e.currentTarget.value } })}
-            onBlur={onRunQuery}
-          />
-        </InlineField>
+        <GenericEditor
+          query={query}
+          onChange={onChange}
+          onRunQuery={onRunQuery}
+          datasource={datasource}
+          range={range}
+        />
       )}
     </Stack>
   );

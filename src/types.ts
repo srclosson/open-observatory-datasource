@@ -9,6 +9,48 @@ export const DATACOMMONS_ID = 'datacommons';
 export interface MyQuery extends DataQuery {
   connectorId?: string;
   params?: Record<string, string>;
+  /** Generic connector spec, built by the form in GenericEditor. */
+  spec?: GenericSpec;
+}
+
+/** Mirrors declarative.Spec's JSON form (pkg/connectors/declarative/spec.go). */
+export interface GenericSpec {
+  name?: string;
+  baseUrl?: string;
+  request?: { method?: string; path?: string; params?: Record<string, string>; headers?: Record<string, string> };
+  response?: {
+    format?: string;
+    list?: string;
+    timestamp?: { path?: string; format?: string };
+    value?: { path?: string };
+    labels?: Record<string, { path: string }>;
+  };
+}
+
+/** Response of POST resources/generic/sample (declarative.Detection). */
+export interface Detection {
+  format: string;
+  candidates: Candidate[];
+}
+
+export interface Candidate {
+  list: string;
+  label: string;
+  rows: number;
+  fields: DetectedField[];
+  time?: string;
+  timeFormat?: string;
+  value?: string;
+  /** Suggested split-by fields (when timestamps repeat). */
+  labels?: string[];
+  preview: Array<Record<string, string>>;
+}
+
+export interface DetectedField {
+  path: string;
+  kind: 'time' | 'number' | 'string' | 'bool' | 'empty';
+  timeFormat?: string;
+  example?: string;
 }
 
 export const DEFAULT_QUERY: Partial<MyQuery> = {
