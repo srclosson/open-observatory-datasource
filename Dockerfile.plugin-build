@@ -1,0 +1,79 @@
+# Multi-stage Dockerfile: build the OpenObservatory Grafana datasource plugin
+# (Go backend + TypeScript frontend) and drop it into a stock Grafana image with
+# unsigned-plugin loading enabled. Intended for quick local testing.
+#
+# Usage:
+#   docker compose -f docker-compose.dev.yaml up --build
+# or
+#   docker build -t openobservatory-plugin:latest -f Dockerfile.plugin-build .
+#   docker run -d -p 3000:3000 openobservatory-plugin:latest
+#
+# The resulting container is a Grafana instance with the plugin installed under
+# /var/lib/grafana/plugins/openobservatory-openobservatory-datasource/.
+#
+# The backend is built for the container's own arch (BuildKit runs the build
+# stage for the target platform), so it always matches the runtime image arch.
+
+# Build args MUST be declared before the first FROM to be usable in FROM lines.
+ARG GO_VERSION=1.26.5
+ARG NODE_VERSION=24
+ARG GRAFANA_IMAGE=grafana/grafana
+ARG GRAFANA_VERSION=13.2.4
+ARG PLUGIN_ID=openobservatory-openobservatory-datasource
+ARG MAGE_VERSION=v1.17.2
+
+# --- Backend (Go) ----------------------------------------------------------------
+# Runs the SDK's mage build target, which is a pure `go build` (no Node step) and
+# emits dist/gpx_openobservatory_linux_<arch> with the arch-correct exe name and
+# the -w -s -extldflags -static + buildinfo ldflags Grafana expects.
+FROM golang:${GO_VERSION} AS backend-builder
+# Global ARGs must be re-declared inside a stage to be usable in RUN.
+ARG MAGE_VERSION
+WORKDIR /src
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+# build:backend targets runtime.GOOS/GOARCH = linux/<container arch> inside this stage.
+RUN go run github.com/magefile/mage@${MAGE_VERSION} -v build:backend \
+    && cp dist/gpx_*_linux_* /built
+
+# --- Frontend (Node) ---------------------------------------------------------------
+FROM node:${NODE_VERSION} AS frontend-builder
+WORKDIR /src
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+# Emits dist/: module.js, plugin.json, img/, LICENSE.txt, CHANGELOG.md, query_help.md, ...
+RUN npm run build
+
+# --- Runtime Grafana image ----------------------------------------------------------
+FROM ${GRAFANA_IMAGE}:${GRAFANA_VERSION}
+ARG PLUGIN_ID
+USER root
+
+RUN mkdir -p "/var/lib/grafana/plugins/${PLUGIN_ID}"
+# Frontend assets + plugin.json (webpack already substituted %VERSION%/%TODAY%).
+COPY --from=frontend-builder /src/dist/ "/var/lib/grafana/plugins/${PLUGIN_ID}/"
+# Backend binary, temporarily at a fixed name; renamed below to <exe>_linux_<arch>,
+# the exact name Grafana resolves for a backend plugin.
+COPY --from=backend-builder /built "/var/lib/grafana/plugins/${PLUGIN_ID}/.gpx.tmp"
+
+# `executable` is "gpx_openobservatory" (src/plugin.json); the runtime name must be
+# gpx_openobservatory_linux_<arch>. Keep the base name in sync with plugin.json.
+RUN set -e \
+    && P="/var/lib/grafana/plugins/${PLUGIN_ID}" \
+    && A="$(uname -m)" \
+    && case "$A" in x86_64) A=amd64 ;; aarch64) A=arm64 ;; armv7l) A=armv7 ;; esac \
+    && install -m 0755 "$P/.gpx.tmp" "$P/gpx_openobservatory_linux_${A}" \
+    && rm -f "$P/.gpx.tmp" \
+    && echo "Installed backend: $P/gpx_openobservatory_linux_${A}"
+
+# Unsigned-plugin allowance so `docker build` + `docker run` works without compose env.
+ENV GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=${PLUGIN_ID}
+
+EXPOSE 3000
+CMD ["/run.sh"]

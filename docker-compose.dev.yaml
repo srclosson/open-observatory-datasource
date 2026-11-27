@@ -1,0 +1,16 @@
+services:
+  grafana:
+    build:
+      context: .
+      dockerfile: Dockerfile.plugin-build
+    ports:
+      - "3000:3000"
+    volumes:
+      # Mount the datasource provisioning so it hot-reloads without a rebuild.
+      - ./provisioning/datasources/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+    environment:
+      # Allow loading the (unsigned) local plugin.
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: openobservatory-openobservatory-datasource
+      # Development app mode for local plugin loading.
+      GF_DEFAULT_APP_MODE: "development"
+    restart: unless-stopped

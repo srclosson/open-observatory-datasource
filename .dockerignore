@@ -1,0 +1,13 @@
+# Keep the Docker build context small and free of host build artifacts.
+# The backend stage runs its own `go build`; the frontend stage runs its own
+# `npm ci` + `npm run build`, so host node_modules/dist are never needed.
+.git
+node_modules
+dist
+.superpowers
+.claude
+.codex
+.github
+docs
+tests
+*.log
