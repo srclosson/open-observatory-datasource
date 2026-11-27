@@ -3,6 +3,7 @@ import { DataQuery } from '@grafana/schema';
 
 export const USGS_ID = 'usgs-earthquakes';
 export const GENERIC_ID = 'generic';
+export const DATACOMMONS_ID = 'datacommons';
 
 /** Query model; mirrors queryModel in pkg/plugin/datasource.go. */
 export interface MyQuery extends DataQuery {
@@ -27,4 +28,6 @@ export interface MyDataSourceOptions extends DataSourceJsonData {
  */
 export interface MySecureJsonData {
   apiKey?: string;
+  /** Google Data Commons key (apikeys.datacommons.org); read by pkg/connectors/datacommons. */
+  dataCommonsApiKey?: string;
 }

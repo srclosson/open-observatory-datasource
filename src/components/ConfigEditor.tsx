@@ -24,6 +24,7 @@ export function ConfigEditor(props: Props) {
     onOptionsChange({
       ...options,
       secureJsonData: {
+        ...secureJsonData,
         apiKey: event.target.value,
       },
     });
@@ -39,6 +40,30 @@ export function ConfigEditor(props: Props) {
       secureJsonData: {
         ...options.secureJsonData,
         apiKey: '',
+      },
+    });
+  };
+
+  const onDataCommonsKeyChange = (event: ChangeEvent<HTMLInputElement>) => {
+    onOptionsChange({
+      ...options,
+      secureJsonData: {
+        ...secureJsonData,
+        dataCommonsApiKey: event.target.value,
+      },
+    });
+  };
+
+  const onResetDataCommonsKey = () => {
+    onOptionsChange({
+      ...options,
+      secureJsonFields: {
+        ...options.secureJsonFields,
+        dataCommonsApiKey: false,
+      },
+      secureJsonData: {
+        ...options.secureJsonData,
+        dataCommonsApiKey: '',
       },
     });
   };
@@ -64,6 +89,22 @@ export function ConfigEditor(props: Props) {
           width={40}
           onReset={onResetAPIKey}
           onChange={onAPIKeyChange}
+        />
+      </InlineField>
+      <InlineField
+        label="Data Commons"
+        labelWidth={14}
+        interactive
+        tooltip={'Google Data Commons API key, free from apikeys.datacommons.org (backend only)'}
+      >
+        <SecretInput
+          id="config-editor-datacommons-key"
+          isConfigured={secureJsonFields.dataCommonsApiKey}
+          value={secureJsonData?.dataCommonsApiKey}
+          placeholder="Enter your Data Commons API key"
+          width={40}
+          onReset={onResetDataCommonsKey}
+          onChange={onDataCommonsKeyChange}
         />
       </InlineField>
     </>

@@ -1,14 +1,19 @@
 import React, { useEffect } from 'react';
-import { Combobox, ComboboxOption, InlineField, Stack, TextArea } from '@grafana/ui';
+import { Combobox, ComboboxOption, InlineField, Input, Stack, TextArea } from '@grafana/ui';
 import { QueryEditorProps } from '@grafana/data';
 import { DataSource } from '../datasource';
-import { DEFAULT_QUERY, GENERIC_ID, MyDataSourceOptions, MyQuery, USGS_ID } from '../types';
+import { DATACOMMONS_ID, DEFAULT_QUERY, GENERIC_ID, MyDataSourceOptions, MyQuery, USGS_ID } from '../types';
 
 type Props = QueryEditorProps<DataSource, MyQuery, MyDataSourceOptions>;
 
 // Hardcoded until the backend exposes connector discovery via CallResource.
 const CONNECTORS: Array<ComboboxOption<string>> = [
   { label: 'USGS Earthquakes', value: USGS_ID, description: 'Recent earthquakes from the USGS summary feeds' },
+  {
+    label: 'Google Data Commons',
+    value: DATACOMMONS_ID,
+    description: 'Public statistics (population, economy, health, climate) by place',
+  },
   { label: 'Generic HTTP/JSON/CSV', value: GENERIC_ID, description: 'Run a pasted connector spec (YAML)' },
 ];
 
@@ -21,8 +26,24 @@ const MAGNITUDES: Array<ComboboxOption<string>> = [
   { label: 'All', value: 'all' },
 ];
 
+// Popular Data Commons statistical variables; any DCID can be typed in.
+const VARIABLES: Array<ComboboxOption<string>> = [
+  { label: 'Population', value: 'Count_Person', description: 'Count_Person' },
+  { label: 'Median age', value: 'Median_Age_Person', description: 'Median_Age_Person' },
+  { label: 'Median income', value: 'Median_Income_Person', description: 'Median_Income_Person' },
+  { label: 'Unemployment rate', value: 'UnemploymentRate_Person', description: 'UnemploymentRate_Person' },
+  { label: 'Life expectancy', value: 'LifeExpectancy_Person', description: 'LifeExpectancy_Person' },
+  {
+    label: 'GDP (nominal)',
+    value: 'Amount_EconomicActivity_GrossDomesticProduction_Nominal',
+    description: 'Amount_EconomicActivity_GrossDomesticProduction_Nominal',
+  },
+  { label: 'Deaths', value: 'Count_Death', description: 'Count_Death' },
+];
+
 const DEFAULT_PARAMS: Record<string, Record<string, string>> = {
   [USGS_ID]: { magnitude: '2.5' },
+  [DATACOMMONS_ID]: { variable: 'Count_Person', places: 'country/USA, country/IND, country/CHN' },
 };
 
 const SPEC_PLACEHOLDER = `base_url: https://example.org
@@ -79,6 +100,38 @@ export function QueryEditor({ query, onChange, onRunQuery }: Props) {
           </InlineField>
         )}
       </Stack>
+      {connectorId === DATACOMMONS_ID && (
+        <Stack gap={0}>
+          <InlineField
+            label="Variable"
+            labelWidth={14}
+            tooltip="A Data Commons statistical variable DCID. Pick a preset or type any DCID from datacommons.org/tools/statvar."
+          >
+            <Combobox
+              id="query-editor-variable"
+              options={VARIABLES}
+              value={params.variable ?? 'Count_Person'}
+              createCustomValue
+              onChange={(v) => update({ params: { ...params, variable: v.value } })}
+              width={40}
+            />
+          </InlineField>
+          <InlineField
+            label="Places"
+            labelWidth={14}
+            grow
+            tooltip="Comma-separated place DCIDs (country/USA, geoId/06), or an expression such as geoId/06<-containedInPlace+{typeOf:County}. Runs when the field loses focus."
+          >
+            <Input
+              id="query-editor-places"
+              value={params.places ?? ''}
+              placeholder="country/USA, country/IND"
+              onChange={(e) => onChange({ ...query, params: { ...params, places: e.currentTarget.value } })}
+              onBlur={onRunQuery}
+            />
+          </InlineField>
+        </Stack>
+      )}
       {connectorId === GENERIC_ID && (
         <InlineField
           label="Spec (YAML)"

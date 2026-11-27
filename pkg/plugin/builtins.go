@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"github.com/openobservatory/openobservatory/pkg/connectors"
+	"github.com/openobservatory/openobservatory/pkg/connectors/datacommons"
 	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
 	"github.com/openobservatory/openobservatory/pkg/connectors/usgs"
 )
@@ -16,5 +17,6 @@ func RegisterBuiltins() {
 	registerOnce.Do(func() {
 		connectors.Register(usgs.New())
 		connectors.Register(generic.New())
+		connectors.Register(datacommons.New())
 	})
 }

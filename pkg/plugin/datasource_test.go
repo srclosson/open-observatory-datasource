@@ -94,7 +94,7 @@ func TestQueryDataErrors(t *testing.T) {
 
 func TestBuiltinsRegistered(t *testing.T) {
 	RegisterBuiltins()
-	for _, id := range []string{"usgs-earthquakes", "generic"} {
+	for _, id := range []string{"usgs-earthquakes", "generic", "datacommons"} {
 		_, ok := connectors.Get(id)
 		require.True(t, ok, id)
 	}

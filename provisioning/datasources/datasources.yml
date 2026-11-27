@@ -12,3 +12,5 @@ datasources:
       path: '/resources'
     secureJsonData:
       apiKey: 'api-key'
+      # Free key from apikeys.datacommons.org, read from the environment.
+      dataCommonsApiKey: '${DATACOMMONS_API_KEY}'
