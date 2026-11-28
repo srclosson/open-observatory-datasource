@@ -93,3 +93,48 @@ test('should search a CKAN catalog', async ({ panelEditPage, readProvisionedData
   await row.getByRole('combobox', { name: 'Dataset' }).fill('wildfire');
   await expect(page.getByRole('option').first()).toBeVisible({ timeout: 30000 });
 });
+
+test('should show indicator and country pickers for the World Bank', async ({
+  panelEditPage,
+  readProvisionedDataSource,
+  page,
+}) => {
+  const ds = await readProvisionedDataSource({ fileName: 'datasources.yml' });
+  await panelEditPage.datasource.set(ds.name);
+  const row = panelEditPage.getQueryEditorRow('A');
+  await row.getByRole('combobox', { name: 'Connector' }).click();
+  await page.getByRole('option', { name: /World Bank/ }).click();
+  await expect(row.getByRole('combobox', { name: 'Indicator' })).toHaveValue('GDP per capita (current US$)');
+  await expect(row.getByText('Canada')).toBeVisible({ timeout: 30000 });
+});
+
+test('should switch NASA datasets', async ({ panelEditPage, readProvisionedDataSource, page }) => {
+  const ds = await readProvisionedDataSource({ fileName: 'datasources.yml' });
+  await panelEditPage.datasource.set(ds.name);
+  const row = panelEditPage.getQueryEditorRow('A');
+  await row.getByRole('combobox', { name: 'Connector' }).click();
+  await page.getByRole('option', { name: /^NASA/ }).click();
+  await expect(row.getByRole('textbox', { name: 'Latitude' })).toHaveValue('45.42');
+  await row.getByRole('radio', { name: 'Natural events (EONET)' }).click({ force: true });
+  await expect(row.getByRole('combobox', { name: 'Categories' })).toBeVisible();
+  await expect(row.getByRole('textbox', { name: 'Latitude' })).toBeHidden();
+});
+
+test('should show weather station and alert fields', async ({ panelEditPage, readProvisionedDataSource, page }) => {
+  const ds = await readProvisionedDataSource({ fileName: 'datasources.yml' });
+  await panelEditPage.datasource.set(ds.name);
+  const row = panelEditPage.getQueryEditorRow('A');
+  // The connector list is virtualized; type to bring the option into view.
+  await row.getByRole('combobox', { name: 'Connector' }).fill('Service');
+  await page.getByRole('option', { name: /US National Weather Service/ }).click();
+  await expect(row.getByRole('textbox', { name: 'Station' })).toHaveValue('KNYC');
+  await row.getByRole('radio', { name: 'Alerts' }).click({ force: true });
+  await expect(row.getByRole('textbox', { name: 'Area' })).toBeVisible();
+
+  // The connector list is virtualized; type to bring the option into view.
+  await row.getByRole('combobox', { name: 'Connector' }).fill('Environment');
+  await page.getByRole('option', { name: /Environment Canada weather/ }).click();
+  await expect(row.getByRole('combobox', { name: 'Station' })).toHaveValue('Ottawa/Macdonald-Cartier Interna');
+  await row.getByRole('radio', { name: 'Alerts' }).click({ force: true });
+  await expect(row.getByRole('combobox', { name: 'Province' })).toBeVisible();
+});

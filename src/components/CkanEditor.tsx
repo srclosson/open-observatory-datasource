@@ -16,13 +16,29 @@ interface Props {
 
 /** CKAN catalogs; any other CKAN site (e.g. https://catalog.data.gov) can be typed in. */
 export const PORTALS: Array<ComboboxOption<string>> = [
-  { label: 'Government of Canada', value: 'https://open.canada.ca/data', description: 'open.canada.ca' },
-  { label: 'Alberta', value: 'https://open.alberta.ca', description: 'open.alberta.ca' },
-  { label: 'British Columbia', value: 'https://catalogue.data.gov.bc.ca', description: 'catalogue.data.gov.bc.ca' },
-  { label: 'Ontario', value: 'https://data.ontario.ca', description: 'data.ontario.ca' },
-  { label: 'Québec', value: 'https://www.donneesquebec.ca/recherche', description: 'donneesquebec.ca' },
-  { label: 'Toronto', value: 'https://ckan0.cf.opendata.inter.prod-toronto.ca', description: 'open.toronto.ca' },
-  { label: 'Montréal', value: 'https://donnees.montreal.ca', description: 'donnees.montreal.ca' },
+  ...[
+    ['Government of Canada', 'https://open.canada.ca/data', 'open.canada.ca'],
+    ['Alberta', 'https://open.alberta.ca', 'open.alberta.ca'],
+    ['British Columbia', 'https://catalogue.data.gov.bc.ca', 'catalogue.data.gov.bc.ca'],
+    ['Ontario', 'https://data.ontario.ca', 'data.ontario.ca'],
+    ['Québec', 'https://www.donneesquebec.ca/recherche', 'donneesquebec.ca'],
+    ['Toronto', 'https://ckan0.cf.opendata.inter.prod-toronto.ca', 'open.toronto.ca'],
+    ['Montréal', 'https://donnees.montreal.ca', 'donnees.montreal.ca'],
+  ].map(([label, value, description]) => ({ label, value, description, group: 'Canada' })),
+  ...[
+    ['United Kingdom', 'https://data.gov.uk', 'data.gov.uk'],
+    ['Ireland', 'https://data.gov.ie', 'data.gov.ie'],
+    ['Italy', 'https://www.dati.gov.it/opendata', 'dati.gov.it'],
+    ['Switzerland', 'https://ckan.opendata.swiss', 'opendata.swiss'],
+    ['Netherlands', 'https://data.overheid.nl/data', 'data.overheid.nl'],
+    ['Ukraine', 'https://data.gov.ua', 'data.gov.ua'],
+    ['Australia', 'https://data.gov.au/data', 'data.gov.au'],
+    ['Japan', 'https://data.e-gov.go.jp/data', 'data.e-gov.go.jp'],
+    ['Argentina', 'https://datos.gob.ar', 'datos.gob.ar'],
+    ['Chile', 'https://datos.gob.cl', 'datos.gob.cl'],
+    ['Uruguay', 'https://catalogodatos.gub.uy', 'catalogodatos.gub.uy'],
+    ['Humanitarian Data Exchange (UN OCHA)', 'https://data.humdata.org', 'data.humdata.org · crises, every country'],
+  ].map(([label, value, description]) => ({ label, value, description, group: 'Other countries' })),
 ];
 
 function resourceOption(r: CkanResource): ComboboxOption<string> {

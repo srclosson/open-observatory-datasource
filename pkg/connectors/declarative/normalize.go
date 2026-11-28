@@ -112,28 +112,38 @@ func normalizeRows(spec *Spec, doc interface{}) ([]*data.Frame, error) {
 	}
 	sort.Slice(keys, func(a, b int) bool { return firstSeen[keys[a]] < firstSeen[keys[b]] })
 
+	// Rows whose time doesn't parse (a repeated header, a "Total" row, a
+	// note) are skipped and counted; only when none parse is it an error.
+	skipped, parsed := 0, 0
+	var firstBad interface{}
+	var firstErr error
+
 	frames := make([]*data.Frame, 0, len(keys))
 	for _, k := range keys {
 		idxs := groups[k]
 
 		times := make([]*time.Time, 0, len(idxs))
+		vals := make([]interface{}, 0, len(idxs))
 		for _, i := range idxs {
 			raw := timeVals[i]
 			if raw == nil {
-				times = append(times, nil)
 				continue
 			}
 			t, err := ParseTimestamp(raw, spec.Response.Timestamp.Format)
 			if err != nil {
-				return nil, fmt.Errorf("timestamp %v: %w", raw, err)
+				skipped++
+				if firstErr == nil {
+					firstBad, firstErr = raw, err
+				}
+				continue
 			}
+			parsed++
 			tt := t
 			times = append(times, &tt)
-		}
-
-		vals := make([]interface{}, 0, len(idxs))
-		for _, i := range idxs {
 			vals = append(vals, valueVals[i])
+		}
+		if len(times) == 0 {
+			continue
 		}
 		sortByTime(times, vals)
 
@@ -147,30 +157,47 @@ func normalizeRows(spec *Spec, doc interface{}) ([]*data.Frame, error) {
 			data.NewField("Value", labels, coerceValues(vals)),
 		))
 	}
+	if parsed == 0 && firstErr != nil {
+		return nil, fmt.Errorf("no row's time could be read with format %q (e.g. %v: %v); pick another time field or format",
+			formatName(spec.Response.Timestamp.Format), firstBad, firstErr)
+	}
+	if skipped > 0 && len(frames) > 0 {
+		frames[0].SetMeta(&data.FrameMeta{Notices: []data.Notice{{
+			Severity: data.NoticeSeverityInfo,
+			Text: fmt.Sprintf("Skipped %d of %d rows whose time couldn't be read as %s (e.g. %v).",
+				skipped, skipped+parsed, formatName(spec.Response.Timestamp.Format), firstBad),
+		}}})
+	}
 	return frames, nil
 }
 
-// coerceValues picks the field type for a group of raw values: a numeric
-// slice when every non-nil value is numeric, otherwise a string slice.
-func coerceValues(vals []interface{}) interface{} {
-	nums := make([]*float64, 0, len(vals))
-	strs := make([]*string, 0, len(vals))
-	numeric := true
-	for _, v := range vals {
-		if v == nil {
-			nums = append(nums, nil)
-			strs = append(strs, nil)
-			continue
-		}
-		if f, err := toFloat(v); err == nil {
-			nums = append(nums, &f)
-			continue
-		}
-		numeric = false
-		s := fmt.Sprintf("%v", v)
-		strs = append(strs, &s)
+func formatName(f string) string {
+	if f == "" {
+		return "auto"
 	}
-	if numeric {
+	return f
+}
+
+// coerceValues picks the field type for a group of raw values: numeric when
+// at least 90% of non-nil values read as numbers (the rest, e.g. "n/a" or
+// "x" for suppressed, become nulls), otherwise text.
+func coerceValues(vals []interface{}) interface{} {
+	nums := make([]*float64, len(vals))
+	strs := make([]*string, len(vals))
+	present, numeric := 0, 0
+	for i, v := range vals {
+		if v == nil {
+			continue
+		}
+		present++
+		s := fmt.Sprintf("%v", v)
+		strs[i] = &s
+		if f, err := toFloat(v); err == nil {
+			nums[i] = &f
+			numeric++
+		}
+	}
+	if float64(numeric) >= 0.9*float64(present) {
 		return nums
 	}
 	return strs

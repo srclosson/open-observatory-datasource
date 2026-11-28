@@ -58,3 +58,9 @@ func TestSearchErrors(t *testing.T) {
 	_, err = New().Search(context.Background(), "http://127.0.0.1:1", "x")
 	assert.ErrorContains(t, err, "refusing to connect")
 }
+
+func TestNormalizeFormat(t *testing.T) {
+	for in, want := range map[string]string{"csv": "CSV", " .json": "JSON", "http://publications.europa.eu/resource/authority/file-type/CSV": "CSV", "GeoJSON": "GEOJSON"} {
+		assert.Equal(t, want, normalizeFormat(in), in)
+	}
+}

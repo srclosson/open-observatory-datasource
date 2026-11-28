@@ -38,6 +38,9 @@ type handler func(context.Context, *backend.CallResourceRequest) (int, any)
 //	GET  statcan/table     ?pid= a table's dimensions and members
 //	GET  boc/series        ?q=   search Bank of Canada series and groups
 //	GET  ckan/datasets     ?portal=&q= search a CKAN catalog
+//	GET  worldbank/indicators ?q=   search World Bank indicators
+//	GET  worldbank/countries        World Bank economies and groups
+//	GET  eccc/stations ?q=          search Environment Canada weather stations
 func (d *Datasource) CallResource(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
 	routes := map[string]struct {
 		method string
@@ -56,6 +59,15 @@ func (d *Datasource) CallResource(ctx context.Context, req *backend.CallResource
 		})},
 		"ckan/datasets": {http.MethodGet, searchHandler(func(ctx context.Context, q url.Values) (any, error) {
 			return d.ckan.Search(ctx, q.Get("portal"), q.Get("q"))
+		})},
+		"worldbank/indicators": {http.MethodGet, searchHandler(func(ctx context.Context, q url.Values) (any, error) {
+			return d.worldbank.SearchIndicators(ctx, q.Get("q"))
+		})},
+		"worldbank/countries": {http.MethodGet, searchHandler(func(ctx context.Context, _ url.Values) (any, error) {
+			return d.worldbank.Countries(ctx)
+		})},
+		"eccc/stations": {http.MethodGet, searchHandler(func(ctx context.Context, q url.Values) (any, error) {
+			return d.eccc.SearchStations(ctx, q.Get("q"))
 		})},
 	}
 	r, ok := routes[strings.Trim(req.Path, "/")]

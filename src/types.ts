@@ -7,6 +7,10 @@ export const DATACOMMONS_ID = 'datacommons';
 export const STATCAN_ID = 'statcan';
 export const BOC_ID = 'bankofcanada';
 export const CKAN_ID = 'ckan';
+export const WORLDBANK_ID = 'worldbank';
+export const NASA_ID = 'nasa';
+export const NWS_ID = 'nws';
+export const ECCC_ID = 'eccc';
 
 /** Query model; mirrors queryModel in pkg/plugin/datasource.go. */
 export interface MyQuery extends DataQuery {
@@ -54,6 +58,14 @@ export interface DetectedField {
   kind: 'time' | 'number' | 'string' | 'bool' | 'empty';
   timeFormat?: string;
   example?: string;
+  /** Why a guess is doubtful, e.g. ambiguous day/month order. */
+  note?: string;
+  /** Named like time, but no format reads its values. */
+  maybeTime?: boolean;
+  /** Share of sampled values each time format reads ('auto' = no format). */
+  formats?: Record<string, number>;
+  /** A sampled value each partly-fitting format can't read. */
+  misses?: Record<string, string>;
 }
 
 export const DEFAULT_QUERY: Partial<MyQuery> = {

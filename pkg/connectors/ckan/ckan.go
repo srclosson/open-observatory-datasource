@@ -44,7 +44,7 @@ type Connector struct {
 // New creates a connector whose requests are guarded against internal addresses,
 // since the catalog URL can be any CKAN site the user types.
 func New() *Connector {
-	return NewWithClient(netguard.NewClient(20*time.Second), generic.New())
+	return NewWithClient(netguard.NewClient(45*time.Second), generic.New()) // some catalogs take ~30s to search
 }
 
 // NewWithClient creates a connector with a given HTTP client and generic connector (tests).
@@ -155,7 +155,9 @@ func (c *Connector) Search(ctx context.Context, portal, q string) ([]Dataset, er
 		return nil, err
 	}
 	ds, err := c.search(ctx, base, q, formatFilter)
-	if err != nil {
+	if err != nil || len(ds) == 0 {
+		// Some catalogs reject the filter, or name formats so it never
+		// matches (EU file-type URIs); filter the plain results instead.
 		if plain, err2 := c.search(ctx, base, q, ""); err2 == nil {
 			return plain, nil
 		}
@@ -227,7 +229,7 @@ func usableResources(base string, rs []wireResource) []Resource {
 	}
 	var out []Resource
 	for _, r := range rs {
-		format := strings.ToUpper(strings.TrimSpace(r.Format))
+		format := normalizeFormat(r.Format)
 		if !bool(r.Datastore) && !usableFormats[format] {
 			continue
 		}
@@ -250,6 +252,16 @@ func usableResources(base string, rs []wireResource) []Resource {
 		out = append(out, res)
 	}
 	return out
+}
+
+// normalizeFormat reads "CSV", "csv", ".csv" and EU vocabulary URIs such as
+// http://publications.europa.eu/resource/authority/file-type/CSV alike.
+func normalizeFormat(f string) string {
+	f = strings.TrimSpace(f)
+	if i := strings.LastIndex(f, "/"); i >= 0 {
+		f = f[i+1:]
+	}
+	return strings.ToUpper(strings.TrimPrefix(f, "."))
 }
 
 func portalURL(raw string) (string, error) {

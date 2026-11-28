@@ -7,11 +7,11 @@
   "backend": true,
   "executable": "gpx_openobservatory",
   "info": {
-    "description": "",
+    "description": "Public data in Grafana: World Bank, NASA, Statistics Canada, Bank of Canada, Google Data Commons, USGS earthquakes, government open-data catalogs and any JSON or CSV URL.",
     "author": {
       "name": "Openobservatory"
     },
-    "keywords": ["datasource"],
+    "keywords": ["datasource", "open data", "statistics", "government", "statcan", "ckan", "data commons", "usgs", "world bank", "nasa", "climate"],
     "logos": {
       "small": "img/logo.svg",
       "large": "img/logo.svg"

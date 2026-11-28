@@ -12,8 +12,10 @@ import (
 	"github.com/openobservatory/openobservatory/pkg/connectors"
 	"github.com/openobservatory/openobservatory/pkg/connectors/boc"
 	"github.com/openobservatory/openobservatory/pkg/connectors/ckan"
+	"github.com/openobservatory/openobservatory/pkg/connectors/eccc"
 	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
 	"github.com/openobservatory/openobservatory/pkg/connectors/statcan"
+	"github.com/openobservatory/openobservatory/pkg/connectors/worldbank"
 	"github.com/openobservatory/openobservatory/pkg/models"
 )
 
@@ -28,7 +30,7 @@ var (
 // connectors are registered first.
 func NewDatasource(_ context.Context, _ backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
 	RegisterBuiltins()
-	return &Datasource{generic: generic.New(), statcan: statcanConnector, boc: bocConnector, ckan: ckanConnector}, nil
+	return &Datasource{generic: generic.New(), statcan: statcanConnector, boc: bocConnector, ckan: ckanConnector, worldbank: worldbankConn, eccc: ecccConn}, nil
 }
 
 // Datasource routes each query to the connector it names and serves the
@@ -38,6 +40,9 @@ type Datasource struct {
 	statcan *statcan.Connector // table search and metadata
 	boc     *boc.Connector     // series search
 	ckan    *ckan.Connector    // catalog search
+
+	worldbank *worldbank.Connector // indicator and country lists
+	eccc      *eccc.Connector      // weather station search
 }
 
 // Dispose is called when the datasource settings change; nothing to clean up.

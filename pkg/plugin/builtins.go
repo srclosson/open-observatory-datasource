@@ -7,9 +7,13 @@ import (
 	"github.com/openobservatory/openobservatory/pkg/connectors/boc"
 	"github.com/openobservatory/openobservatory/pkg/connectors/ckan"
 	"github.com/openobservatory/openobservatory/pkg/connectors/datacommons"
+	"github.com/openobservatory/openobservatory/pkg/connectors/eccc"
 	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
+	"github.com/openobservatory/openobservatory/pkg/connectors/nasa"
+	"github.com/openobservatory/openobservatory/pkg/connectors/nws"
 	"github.com/openobservatory/openobservatory/pkg/connectors/statcan"
 	"github.com/openobservatory/openobservatory/pkg/connectors/usgs"
+	"github.com/openobservatory/openobservatory/pkg/connectors/worldbank"
 )
 
 var (
@@ -20,6 +24,8 @@ var (
 	statcanConnector = statcan.New()
 	bocConnector     = boc.New()
 	ckanConnector    = ckan.New()
+	worldbankConn    = worldbank.New()
+	ecccConn         = eccc.New()
 )
 
 // RegisterBuiltins registers the code-based connectors compiled into the
@@ -32,5 +38,9 @@ func RegisterBuiltins() {
 		connectors.Register(statcanConnector)
 		connectors.Register(bocConnector)
 		connectors.Register(ckanConnector)
+		connectors.Register(worldbankConn)
+		connectors.Register(nasa.New())
+		connectors.Register(nws.New())
+		connectors.Register(ecccConn)
 	})
 }

@@ -216,8 +216,9 @@ func (s *Spec) ToMetadata() connectors.ConnectorMetadata {
 // (or a zone-less date-time, read as UTC),
 // "date" YYYY-MM-DD (UTC midnight), "yyyyMMddHH" the compact 2026010215
 // (e.g. Wikimedia pageviews), "epoch" a seconds float, "epoch-ms" a
-// milliseconds float. With no format it tries date-iso, then a number
-// (epoch-ms when |n| >= 1e11, else epoch seconds), then date.
+// milliseconds float; see timeformats.go for year-month, yyyyMMdd, dmy, mdy,
+// month-name, quarter and fiscal-year. With no format it tries date-iso, then
+// a number (epoch-ms when |n| >= 1e11, else epoch seconds), then date.
 func ParseTimestamp(v interface{}, format string) (time.Time, error) {
 	if format == "" {
 		if t, err := ParseTimestamp(v, "date-iso"); err == nil {
@@ -238,7 +239,7 @@ func ParseTimestamp(v interface{}, format string) (time.Time, error) {
 		if !ok {
 			return time.Time{}, fmt.Errorf("timestamp format date-iso needs a string, got %T", v)
 		}
-		for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04"} {
+		for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02 15:04", "2006-01-02 15:04:05Z07:00"} {
 			if t, err := time.Parse(layout, s); err == nil {
 				return t.UTC(), nil
 			}
@@ -249,9 +250,9 @@ func ParseTimestamp(v interface{}, format string) (time.Time, error) {
 		if !ok {
 			return time.Time{}, fmt.Errorf("timestamp format date needs a string, got %T", v)
 		}
-		t, err := time.Parse("2006-01-02", s)
+		t, err := parseDateLoose(strings.TrimSpace(s))
 		if err != nil {
-			return time.Time{}, fmt.Errorf("parse %q as YYYY-MM-DD: %v", s, err)
+			return time.Time{}, err
 		}
 		return t.UTC(), nil
 	case "epoch":
@@ -302,6 +303,20 @@ func ParseTimestamp(v interface{}, format string) (time.Time, error) {
 			return time.Time{}, fmt.Errorf("parse %q as yyyyMMddHH: %v", s, err)
 		}
 		return t.UTC(), nil
+	case FormatYearMonth:
+		return parseYearMonth(v)
+	case FormatYMDCompact:
+		return parseYMDCompact(v)
+	case FormatDMY:
+		return parseDayMonth(v, true)
+	case FormatMDY:
+		return parseDayMonth(v, false)
+	case FormatMonthName:
+		return parseMonthName(v)
+	case FormatQuarter:
+		return parseQuarter(v)
+	case FormatFiscalYear:
+		return parseFiscalYear(v)
 	default:
 		return time.Time{}, fmt.Errorf("unknown timestamp format %q", format)
 	}
@@ -318,9 +333,9 @@ func toFloat(v interface{}) (float64, error) {
 	case int64:
 		return float64(n), nil
 	case string:
-		f, err := strconv.ParseFloat(n, 64)
-		if err != nil {
-			return 0, fmt.Errorf("timestamp %q is not a number", n)
+		f, ok := ParseNumber(n)
+		if !ok {
+			return 0, fmt.Errorf("%q is not a number", n)
 		}
 		return f, nil
 	}

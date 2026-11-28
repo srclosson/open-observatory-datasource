@@ -5,16 +5,23 @@ import { DataSource } from '../datasource';
 import { GenericEditor } from './GenericEditor';
 import { StatCanEditor } from './StatCanEditor';
 import { CkanEditor, PORTALS } from './CkanEditor';
+import { WorldBankEditor } from './WorldBankEditor';
+import { NasaEditor } from './NasaEditor';
+import { EcccEditor, NwsEditor } from './WeatherEditor';
 import {
   BOC_ID,
   CKAN_ID,
   DATACOMMONS_ID,
   DEFAULT_QUERY,
+  ECCC_ID,
   GENERIC_ID,
   MyDataSourceOptions,
   MyQuery,
+  NASA_ID,
+  NWS_ID,
   STATCAN_ID,
   USGS_ID,
+  WORLDBANK_ID,
 } from '../types';
 
 type Props = QueryEditorProps<DataSource, MyQuery, MyDataSourceOptions>;
@@ -36,6 +43,26 @@ const CONNECTORS: Array<ComboboxOption<string>> = [
     label: 'Bank of Canada',
     value: BOC_ID,
     description: 'Exchange rates, interest rates, bond yields (~16,000 series)',
+  },
+  {
+    label: 'World Bank',
+    value: WORLDBANK_ID,
+    description: '~29,000 indicators (GDP, population, health, energy) for every country',
+  },
+  {
+    label: 'NASA',
+    value: NASA_ID,
+    description: 'Weather and solar data for any place, natural events, global temperature',
+  },
+  {
+    label: 'US National Weather Service',
+    value: NWS_ID,
+    description: 'US station observations and active watches, warnings and advisories',
+  },
+  {
+    label: 'Environment Canada weather',
+    value: ECCC_ID,
+    description: 'Canadian station observations and public weather alerts',
   },
   {
     label: 'Open data catalogs (CKAN)',
@@ -80,6 +107,19 @@ const DEFAULT_PARAMS: Record<string, Record<string, string>> = {
   },
   [BOC_ID]: { series: 'FXUSDCAD,V39079' },
   [CKAN_ID]: { portal: PORTALS[0].value },
+  [WORLDBANK_ID]: {
+    indicator: 'NY.GDP.PCAP.CD',
+    indicatorName: 'GDP per capita (current US$)',
+    countries: 'CAN;USA;MEX',
+  },
+  [NASA_ID]: { dataset: 'power', lat: '45.42', lon: '-75.70', parameters: 'T2M' },
+  [NWS_ID]: { dataset: 'observations', station: 'KNYC', variables: 'temperature' },
+  [ECCC_ID]: {
+    dataset: 'observations',
+    station: '6106001',
+    stationName: 'Ottawa/Macdonald-Cartier Interna',
+    variables: 'temperature',
+  },
 };
 
 /** Bank of Canada series picker: searches series and groups by name or description. */
@@ -219,6 +259,21 @@ export function QueryEditor({ query, onChange, onRunQuery, datasource, range }: 
       )}
       {connectorId === BOC_ID && (
         <BocSeries query={{ ...query, params }} onChange={onChange} onRunQuery={onRunQuery} datasource={datasource} />
+      )}
+      {connectorId === WORLDBANK_ID && (
+        <WorldBankEditor
+          query={{ ...query, params }}
+          onChange={onChange}
+          onRunQuery={onRunQuery}
+          datasource={datasource}
+        />
+      )}
+      {connectorId === NASA_ID && (
+        <NasaEditor query={{ ...query, params }} onChange={onChange} onRunQuery={onRunQuery} />
+      )}
+      {connectorId === NWS_ID && <NwsEditor query={{ ...query, params }} onChange={onChange} onRunQuery={onRunQuery} />}
+      {connectorId === ECCC_ID && (
+        <EcccEditor query={{ ...query, params }} onChange={onChange} onRunQuery={onRunQuery} datasource={datasource} />
       )}
       {connectorId === CKAN_ID && (
         <CkanEditor
