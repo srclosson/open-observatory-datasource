@@ -68,6 +68,7 @@ type Connector struct {
 	client   *http.Client
 	now      func() time.Time
 	stations *memo.Cache[string, string] // "lat,lon" -> nearest station id
+	places   *memo.Cache[string, [2]float64]
 }
 
 // New creates a connector for the public NWS API.
@@ -80,6 +81,7 @@ func NewWithBaseURL(base string) *Connector {
 		client:   &http.Client{Timeout: 30 * time.Second},
 		now:      time.Now,
 		stations: memo.New[string, string](30 * 24 * time.Hour),
+		places:   memo.New[string, [2]float64](30 * 24 * time.Hour),
 	}
 }
 
@@ -114,7 +116,8 @@ func (c *Connector) DiscoverParameters(context.Context) []connectors.Parameter {
 		keys[i] = v.Key
 	}
 	return []connectors.Parameter{
-		{Name: "dataset", Type: "enum", Options: []string{DatasetObservations, DatasetAlerts}, Default: DatasetObservations},
+		{Name: "dataset", Type: "enum", Options: []string{DatasetObservations, DatasetCurrent, DatasetAlerts}, Default: DatasetObservations},
+		{Name: "stations", Description: "Current conditions: station ids, comma-separated", Type: "string", SupportsVariable: true},
 		{Name: "station", Description: "Station id (e.g. KNYC); empty = nearest to lat/lon", Type: "string", Default: defaultStation, SupportsVariable: true},
 		{Name: "lat", Description: "Latitude (nearest station, or alerts at a point)", Type: "number", SupportsVariable: true},
 		{Name: "lon", Description: "Longitude", Type: "number", SupportsVariable: true},
@@ -139,10 +142,12 @@ func (c *Connector) Query(ctx context.Context, p connectors.QueryParams, _ conne
 	switch ds := p.Params["dataset"]; ds {
 	case "", DatasetObservations:
 		return c.queryObservations(ctx, p)
+	case DatasetCurrent:
+		return c.queryCurrent(ctx, p)
 	case DatasetAlerts:
 		return c.queryAlerts(ctx, p)
 	default:
-		return nil, fmt.Errorf("unknown NWS dataset %q (use observations or alerts)", ds)
+		return nil, fmt.Errorf("unknown NWS dataset %q (use observations, current or alerts)", ds)
 	}
 }
 
@@ -472,8 +477,21 @@ var SeverityRank = map[string]int64{"Extreme": 4, "Severe": 3, "Moderate": 2, "M
 
 func (c *Connector) queryAlerts(ctx context.Context, p connectors.QueryParams) ([]*data.Frame, error) {
 	q := url.Values{}
-	if area := splitList(strings.ToUpper(p.Params["area"])); len(area) > 0 {
+	var area []string
+	for _, a := range splitList(strings.ToUpper(p.Params["area"])) {
+		if a == "ALL" || a == "*" {
+			area = nil // everywhere
+			break
+		}
+		if len(a) != 2 || strings.ToUpper(a) != a || strings.ContainsAny(a, "0123456789 ") {
+			return nil, fmt.Errorf("unknown area %q (use two-letter state or marine area codes such as NY or PZ, or all)", a)
+		}
+		area = append(area, a)
+	}
+	if len(area) > 0 {
 		q.Set("area", strings.Join(area, ","))
+	} else if strings.EqualFold(strings.TrimSpace(p.Params["area"]), "all") || strings.TrimSpace(p.Params["area"]) == "*" {
+		// every active alert
 	} else if lat, lon := strings.TrimSpace(p.Params["lat"]), strings.TrimSpace(p.Params["lon"]); lat != "" || lon != "" {
 		pt, err := point(lat, lon)
 		if err != nil {

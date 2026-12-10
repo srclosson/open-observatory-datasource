@@ -6,6 +6,7 @@ import (
 	"github.com/openobservatory/openobservatory/pkg/connectors"
 	"github.com/openobservatory/openobservatory/pkg/connectors/boc"
 	"github.com/openobservatory/openobservatory/pkg/connectors/ckan"
+	"github.com/openobservatory/openobservatory/pkg/connectors/cwop"
 	"github.com/openobservatory/openobservatory/pkg/connectors/datacommons"
 	"github.com/openobservatory/openobservatory/pkg/connectors/eccc"
 	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
@@ -13,7 +14,9 @@ import (
 	"github.com/openobservatory/openobservatory/pkg/connectors/nws"
 	"github.com/openobservatory/openobservatory/pkg/connectors/statcan"
 	"github.com/openobservatory/openobservatory/pkg/connectors/usgs"
+	"github.com/openobservatory/openobservatory/pkg/connectors/weather"
 	"github.com/openobservatory/openobservatory/pkg/connectors/worldbank"
+	"github.com/openobservatory/openobservatory/pkg/geocode"
 )
 
 var (
@@ -26,6 +29,10 @@ var (
 	ckanConnector    = ckan.New()
 	worldbankConn    = worldbank.New()
 	ecccConn         = eccc.New()
+	dataCommonsConn  = datacommons.New()
+	geocoder         = geocode.New() // editor place picker, not a connector
+	nwsConn          = nws.New()
+	cwopConn         = cwop.New()
 )
 
 // RegisterBuiltins registers the code-based connectors compiled into the
@@ -34,13 +41,15 @@ func RegisterBuiltins() {
 	registerOnce.Do(func() {
 		connectors.Register(usgs.New())
 		connectors.Register(generic.New())
-		connectors.Register(datacommons.New())
+		connectors.Register(dataCommonsConn)
 		connectors.Register(statcanConnector)
 		connectors.Register(bocConnector)
 		connectors.Register(ckanConnector)
 		connectors.Register(worldbankConn)
 		connectors.Register(nasa.New())
-		connectors.Register(nws.New())
+		connectors.Register(nwsConn)
 		connectors.Register(ecccConn)
+		connectors.Register(cwopConn)
+		connectors.Register(weather.New(nwsConn, ecccConn, cwopConn))
 	})
 }

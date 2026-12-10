@@ -1,5 +1,5 @@
 import React, { ChangeEvent } from 'react';
-import { InlineField, Input, SecretInput } from '@grafana/ui';
+import { InlineField, SecretInput } from '@grafana/ui';
 import { DataSourcePluginOptionsEditorProps } from '@grafana/data';
 import { MyDataSourceOptions, MySecureJsonData } from '../types';
 
@@ -7,17 +7,7 @@ interface Props extends DataSourcePluginOptionsEditorProps<MyDataSourceOptions, 
 
 export function ConfigEditor(props: Props) {
   const { onOptionsChange, options } = props;
-  const { jsonData, secureJsonFields, secureJsonData } = options;
-
-  const onPathChange = (event: ChangeEvent<HTMLInputElement>) => {
-    onOptionsChange({
-      ...options,
-      jsonData: {
-        ...jsonData,
-        path: event.target.value,
-      },
-    });
-  };
+  const { secureJsonFields, secureJsonData } = options;
 
   // Secure field (only sent to the backend)
   const onAPIKeyChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -70,41 +60,36 @@ export function ConfigEditor(props: Props) {
 
   return (
     <>
-      <InlineField label="Path" labelWidth={14} interactive tooltip={'Json field returned to frontend'}>
-        <Input
-          id="config-editor-path"
-          onChange={onPathChange}
-          value={jsonData.path}
-          placeholder="Enter the path, e.g. /api/v1"
-          width={40}
-        />
-      </InlineField>
-      <InlineField label="API Key" labelWidth={14} interactive tooltip={'Secure json field (backend only)'}>
-        <SecretInput
-          required
-          id="config-editor-api-key"
-          isConfigured={secureJsonFields.apiKey}
-          value={secureJsonData?.apiKey}
-          placeholder="Enter your API key"
-          width={40}
-          onReset={onResetAPIKey}
-          onChange={onAPIKeyChange}
-        />
-      </InlineField>
       <InlineField
-        label="Data Commons"
-        labelWidth={14}
+        label="Data Commons key"
+        labelWidth={20}
         interactive
-        tooltip={'Google Data Commons API key, free from apikeys.datacommons.org (backend only)'}
+        tooltip="Paste the *Key* from apikeys.datacommons.org — not the Secret."
       >
         <SecretInput
           id="config-editor-datacommons-key"
           isConfigured={secureJsonFields.dataCommonsApiKey}
           value={secureJsonData?.dataCommonsApiKey}
-          placeholder="Enter your Data Commons API key"
+          placeholder="Key from apikeys.datacommons.org"
           width={40}
           onReset={onResetDataCommonsKey}
           onChange={onDataCommonsKeyChange}
+        />
+      </InlineField>
+      <InlineField
+        label="Generic connector key"
+        labelWidth={20}
+        interactive
+        tooltip="Only used by generic-connector specs that reference ${apiKey}."
+      >
+        <SecretInput
+          id="config-editor-api-key"
+          isConfigured={secureJsonFields.apiKey}
+          value={secureJsonData?.apiKey}
+          placeholder="Optional"
+          width={40}
+          onReset={onResetAPIKey}
+          onChange={onAPIKeyChange}
         />
       </InlineField>
     </>

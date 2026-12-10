@@ -2,15 +2,18 @@ import React from 'react';
 import { Combobox, ComboboxOption, InlineField, Input, MultiCombobox, RadioButtonGroup, Stack } from '@grafana/ui';
 import { DataSource } from '../datasource';
 import { MyQuery } from '../types';
+import { PlacePicker } from './PlacePicker';
 
 interface Props {
   query: MyQuery;
   onChange: (query: MyQuery) => void;
   onRunQuery: () => void;
+  datasource: DataSource;
 }
 
 const DATASETS = [
   { label: 'Observations', value: 'observations' },
+  { label: 'Current', value: 'current' },
   { label: 'Alerts', value: 'alerts' },
 ];
 
@@ -30,6 +33,15 @@ const VARIABLES: Array<ComboboxOption<string>> = [
   { value: 'heat_index', label: 'Heat index', description: '°C' },
 ];
 const ECCC_VARIABLES = VARIABLES.filter((v) => v.value !== 'wind_chill' && v.value !== 'heat_index');
+// MADIS CWOP carries these; the others are NWS/ECCC only (skipped, not errors).
+const CWOP_KEYS = ['temperature', 'dewpoint', 'humidity', 'wind_speed', 'wind_gust', 'wind_direction', 'mslp'];
+const CWOP_VARIABLES = VARIABLES.filter((v) => CWOP_KEYS.includes(v.value));
+
+const CWOP_DATASETS = [
+  { label: 'Current', value: 'current' },
+  { label: 'Observations', value: 'observations' },
+];
+const ANY_DATASETS = [...DATASETS, { label: 'Nearby CWOP', value: 'nearby' }];
 
 const PROVINCES: Array<ComboboxOption<string>> = [
   ['', 'All of Canada'],
@@ -70,34 +82,32 @@ function useParams({ query, onChange, onRunQuery }: Props) {
   return { params, update, edit };
 }
 
-/** Latitude/longitude pair; prefix keeps element ids unique per connector. */
-function LatLon({ prefix, label, tooltip, ...props }: Props & { prefix: string; label: string; tooltip: string }) {
-  const { params, edit } = useParams(props);
+/** The point a query uses: search an address or place, pick it on a map, or type coordinates. */
+function LatLon({
+  prefix,
+  label,
+  tooltip,
+  withRadius,
+  ...props
+}: Props & { prefix: string; label: string; tooltip: string; withRadius?: boolean }) {
+  const { params } = useParams(props);
+  const onPatch = (patch: Record<string, string>, run: boolean) => {
+    props.onChange({ ...props.query, params: { ...params, ...patch } });
+    if (run) {
+      props.onRunQuery();
+    }
+  };
   return (
-    <Stack gap={0}>
-      <InlineField label={label} labelWidth={14} tooltip={tooltip}>
-        <Input
-          id={`${prefix}-lat`}
-          aria-label="Latitude"
-          width={14}
-          value={params.lat ?? ''}
-          placeholder="Latitude"
-          onChange={edit('lat')}
-          onBlur={props.onRunQuery}
-        />
-      </InlineField>
-      <InlineField>
-        <Input
-          id={`${prefix}-lon`}
-          aria-label="Longitude"
-          width={14}
-          value={params.lon ?? ''}
-          placeholder="Longitude"
-          onChange={edit('lon')}
-          onBlur={props.onRunQuery}
-        />
-      </InlineField>
-    </Stack>
+    <PlacePicker
+      datasource={props.datasource}
+      params={params}
+      onPatch={onPatch}
+      onRunQuery={props.onRunQuery}
+      prefix={prefix}
+      label={label}
+      tooltip={tooltip}
+      radiusKm={withRadius ? params.radius_km || '25' : undefined}
+    />
   );
 }
 
@@ -113,6 +123,27 @@ function Variables({ prefix, options, ...props }: Props & { prefix: string; opti
         minWidth={30}
         maxWidth={100}
         onChange={(opts) => update({ variables: opts.map((o) => o.value).join(',') })}
+      />
+    </InlineField>
+  );
+}
+
+/** Current conditions: one row per station, with its location, for maps and tables. */
+function Stations({ prefix, example, ...props }: Props & { prefix: string; example: string }) {
+  const { params, edit } = useParams(props);
+  return (
+    <InlineField
+      label="Stations"
+      labelWidth={14}
+      grow
+      tooltip="Up to 60 station ids, comma-separated. Returns one row per station with its location and latest readings."
+    >
+      <Input
+        id={`${prefix}-stations`}
+        value={params.stations ?? ''}
+        placeholder={example}
+        onChange={edit('stations')}
+        onBlur={props.onRunQuery}
       />
     </InlineField>
   );
@@ -144,11 +175,12 @@ export function NwsEditor(props: Props) {
             />
           </InlineField>
           {!params.station && (
-            <LatLon {...props} prefix="nws" label="Nearest to" tooltip="Decimal degrees, inside the United States" />
+            <LatLon {...props} prefix="nws" label="Nearest to" tooltip="A point inside the United States" />
           )}
           <Variables {...props} prefix="nws" options={VARIABLES} />
         </>
       )}
+      {dataset === 'current' && <Stations {...props} prefix="nws" example="KNYC, KSEA, KORD" />}
       {dataset === 'alerts' && (
         <>
           <InlineField
@@ -175,7 +207,7 @@ export function NwsEditor(props: Props) {
 }
 
 /** Environment and Climate Change Canada: SWOB observations and public weather alerts. */
-export function EcccEditor(props: Props & { datasource: DataSource }) {
+export function EcccEditor(props: Props) {
   const { params, update } = useParams(props);
   const dataset = params.dataset || 'observations';
   const searchStations = (q: string) =>
@@ -203,12 +235,11 @@ export function EcccEditor(props: Props & { datasource: DataSource }) {
               onChange={(o) => update({ station: o?.value ?? '', stationName: o?.label ?? '' })}
             />
           </InlineField>
-          {!params.station && (
-            <LatLon {...props} prefix="eccc" label="Nearest to" tooltip="Decimal degrees, inside Canada" />
-          )}
+          {!params.station && <LatLon {...props} prefix="eccc" label="Nearest to" tooltip="A point inside Canada" />}
           <Variables {...props} prefix="eccc" options={ECCC_VARIABLES} />
         </>
       )}
+      {dataset === 'current' && <Stations {...props} prefix="eccc" example="CYOW, CYYZ, CYVR" />}
       {dataset === 'alerts' && (
         <>
           <Stack gap={0}>
@@ -233,6 +264,104 @@ export function EcccEditor(props: Props & { datasource: DataSource }) {
           />
         </>
       )}
+    </Stack>
+  );
+}
+
+/** Radius around the point for area queries. */
+function Radius({ prefix, tooltip, ...props }: Props & { prefix: string; tooltip: string }) {
+  const { params, edit } = useParams(props);
+  return (
+    <InlineField label="Radius (km)" labelWidth={14} tooltip={tooltip}>
+      <Input
+        id={`${prefix}-radius`}
+        width={14}
+        value={params.radius_km ?? ''}
+        placeholder="25"
+        onChange={edit('radius_km')}
+        onBlur={props.onRunQuery}
+      />
+    </InlineField>
+  );
+}
+
+/** CWOP personal weather stations via NOAA MADIS: an area or stations now, or one station's last 48 hours. */
+export function CwopEditor(props: Props) {
+  const { params, update, edit } = useParams(props);
+  const dataset = params.dataset || 'current';
+  return (
+    <Stack direction="column" gap={0}>
+      <InlineField label="Dataset" labelWidth={14}>
+        <RadioButtonGroup options={CWOP_DATASETS} value={dataset} onChange={(v) => update({ dataset: v })} />
+      </InlineField>
+      {dataset === 'current' && (
+        <>
+          <Stations {...props} prefix="cwop" example="Empty = every station in the area below" />
+          {!params.stations && (
+            <>
+              <LatLon {...props} prefix="cwop" label="Around" tooltip="Centre of the area" withRadius />
+              <Radius {...props} prefix="cwop" tooltip="Stations within this distance; up to 1500 km" />
+            </>
+          )}
+        </>
+      )}
+      {dataset === 'observations' && (
+        <>
+          <InlineField
+            label="Station"
+            labelWidth={14}
+            tooltip="A MADIS CWOP id such as AS437 (shown on a current-conditions map). Up to the last 12 hours of the range (MADIS serves history slowly)."
+          >
+            <Input
+              id="cwop-station"
+              width={20}
+              value={params.station ?? ''}
+              placeholder="AS437"
+              onChange={edit('station')}
+              onBlur={props.onRunQuery}
+            />
+          </InlineField>
+          <Variables {...props} prefix="cwop" options={CWOP_VARIABLES} />
+        </>
+      )}
+    </Stack>
+  );
+}
+
+/** Any network, routed by station: "eccc:CYOW", "nws:KSEA" (a bare id is routed by its shape). */
+export function WeatherAnyEditor(props: Props) {
+  const { params, update, edit } = useParams(props);
+  const dataset = params.dataset || 'observations';
+  return (
+    <Stack direction="column" gap={0}>
+      <InlineField label="Dataset" labelWidth={14}>
+        <RadioButtonGroup options={ANY_DATASETS} value={dataset} onChange={(v) => update({ dataset: v })} />
+      </InlineField>
+      {dataset === 'current' ? (
+        <Stations {...props} prefix="weather" example="eccc:CYOW, nws:KSEA, cwop:AS437" />
+      ) : (
+        <InlineField
+          label="Station"
+          labelWidth={14}
+          tooltip="network:station, e.g. eccc:CYOW, nws:KSEA or cwop:AS437. A network alone (eccc:) uses the station nearest the latitude and longitude. Alerts and Nearby use the station's location."
+        >
+          <Input
+            id="weather-station"
+            width={24}
+            value={params.station ?? ''}
+            placeholder="eccc:CYOW"
+            onChange={edit('station')}
+            onBlur={props.onRunQuery}
+          />
+        </InlineField>
+      )}
+      {dataset !== 'current' && (
+        <LatLon {...props} prefix="weather" label="Near" tooltip="Used when the station has no id (e.g. eccc:)" />
+      )}
+      {dataset === 'nearby' && (
+        <Radius {...props} prefix="weather" tooltip="CWOP personal stations within this distance of the station" />
+      )}
+      {dataset === 'observations' && <Variables {...props} prefix="weather" options={VARIABLES} />}
     </Stack>
   );
 }

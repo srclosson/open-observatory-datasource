@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 
 	"github.com/openobservatory/openobservatory/pkg/connectors"
+	"github.com/openobservatory/openobservatory/pkg/connectors/datacommons"
 	"github.com/openobservatory/openobservatory/pkg/connectors/declarative"
 	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
 )
@@ -41,6 +43,11 @@ type handler func(context.Context, *backend.CallResourceRequest) (int, any)
 //	GET  worldbank/indicators ?q=   search World Bank indicators
 //	GET  worldbank/countries        World Bank economies and groups
 //	GET  eccc/stations ?q=          search Environment Canada weather stations
+//	GET  geocode       ?q=          search place names (the editors' place picker)
+//	GET  datacommons/places ?lat=&lon= Data Commons places containing a point
+//	GET  datacommons/topic  ?group=&place=&each= one level of the topic tree
+//	GET  datacommons/childtypes ?place=     kinds of place inside a place
+//	GET  datacommons/search ?q=&place=&each= find measures by name
 func (d *Datasource) CallResource(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
 	routes := map[string]struct {
 		method string
@@ -68,6 +75,19 @@ func (d *Datasource) CallResource(ctx context.Context, req *backend.CallResource
 		})},
 		"eccc/stations": {http.MethodGet, searchHandler(func(ctx context.Context, q url.Values) (any, error) {
 			return d.eccc.SearchStations(ctx, q.Get("q"))
+		})},
+		"geocode": {http.MethodGet, searchHandler(func(ctx context.Context, q url.Values) (any, error) {
+			return d.geocoder.Search(ctx, q.Get("q"))
+		})},
+		"datacommons/places": {http.MethodGet, d.handleDataCommonsPlaces},
+		"datacommons/topic": {http.MethodGet, keyedHandler(func(ctx context.Context, q url.Values, key string) (any, error) {
+			return d.datacommons.Topic(ctx, q.Get("group"), d.availabilityPlaces(ctx, q.Get("place"), q.Get("each")), key)
+		})},
+		"datacommons/childtypes": {http.MethodGet, searchHandler(func(ctx context.Context, q url.Values) (any, error) {
+			return d.datacommons.ChildTypes(ctx, q.Get("place"))
+		})},
+		"datacommons/search": {http.MethodGet, searchHandler(func(ctx context.Context, q url.Values) (any, error) {
+			return d.datacommons.SearchMeasures(ctx, q.Get("q"), d.availabilityPlaces(ctx, q.Get("place"), q.Get("each")))
 		})},
 	}
 	r, ok := routes[strings.Trim(req.Path, "/")]
@@ -115,6 +135,61 @@ func (d *Datasource) handleSample(ctx context.Context, req *backend.CallResource
 		return http.StatusBadRequest, errorBody(err.Error())
 	}
 	return http.StatusOK, det
+}
+
+// availabilitySample is how many child places stand in for "each" when
+// checking which topics have data.
+const availabilitySample = 10
+
+// availabilityPlaces is the place plus a sample of its children of type each
+// (no place: the World). Failing to list children just drops the sample.
+func (d *Datasource) availabilityPlaces(ctx context.Context, place, each string) []string {
+	place = strings.TrimSpace(place)
+	if place == "" {
+		place = "Earth"
+	}
+	out := []string{place}
+	if each = strings.TrimSpace(each); each != "" {
+		if kids, err := d.datacommons.Children(ctx, place, each); err == nil {
+			if len(kids) > availabilitySample {
+				kids = kids[:availabilitySample]
+			}
+			out = append(out, kids...)
+		}
+	}
+	return out
+}
+
+// keyedHandler is searchHandler with the Data Commons key passed along.
+func keyedHandler(fn func(context.Context, url.Values, string) (any, error)) handler {
+	return func(ctx context.Context, req *backend.CallResourceRequest) (int, any) {
+		key := dataCommonsKey(req)
+		return searchHandler(func(ctx context.Context, q url.Values) (any, error) { return fn(ctx, q, key) })(ctx, req)
+	}
+}
+
+func dataCommonsKey(req *backend.CallResourceRequest) string {
+	if s := req.PluginContext.DataSourceInstanceSettings; s != nil {
+		return s.DecryptedSecureJSONData[datacommons.SecureKey]
+	}
+	return ""
+}
+
+func (d *Datasource) handleDataCommonsPlaces(ctx context.Context, req *backend.CallResourceRequest) (int, any) {
+	u, err := url.Parse(req.URL)
+	if err != nil {
+		return http.StatusBadRequest, errorBody("invalid URL: " + err.Error())
+	}
+	lat, err1 := strconv.ParseFloat(u.Query().Get("lat"), 64)
+	lon, err2 := strconv.ParseFloat(u.Query().Get("lon"), 64)
+	if err1 != nil || err2 != nil {
+		return http.StatusBadRequest, errorBody("lat and lon are required numbers")
+	}
+	places, err := d.datacommons.PlacesAt(ctx, lat, lon, dataCommonsKey(req))
+	if err != nil {
+		return http.StatusBadGateway, errorBody(err.Error())
+	}
+	return http.StatusOK, places
 }
 
 func (d *Datasource) handleImport(_ context.Context, req *backend.CallResourceRequest) (int, any) {

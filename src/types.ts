@@ -11,6 +11,8 @@ export const WORLDBANK_ID = 'worldbank';
 export const NASA_ID = 'nasa';
 export const NWS_ID = 'nws';
 export const ECCC_ID = 'eccc';
+export const WEATHER_ID = 'weather';
+export const CWOP_ID = 'cwop';
 
 /** Query model; mirrors queryModel in pkg/plugin/datasource.go. */
 export interface MyQuery extends DataQuery {
@@ -76,9 +78,7 @@ export const DEFAULT_QUERY: Partial<MyQuery> = {
 /**
  * These are options configured for each DataSource instance
  */
-export interface MyDataSourceOptions extends DataSourceJsonData {
-  path?: string;
-}
+export interface MyDataSourceOptions extends DataSourceJsonData {}
 
 /**
  * Value that is used in the backend, but never sent over HTTP to the frontend

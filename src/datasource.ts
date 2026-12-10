@@ -27,7 +27,10 @@ export class DataSource extends DataSourceWithBackend<MyQuery, MyDataSourceOptio
         RAW_PARAMS.has(k) ? v : templateSrv.replace(v, scopedVars, 'csv'),
       ])
     );
-    return { ...query, params };
+    // The connector can come from a variable too, so one dashboard can serve
+    // several sources (e.g. a station view linked from NWS and ECCC rows).
+    const connectorId = query.connectorId ? templateSrv.replace(query.connectorId, scopedVars) : query.connectorId;
+    return { ...query, connectorId, params };
   }
 
   filterQuery(query: MyQuery): boolean {

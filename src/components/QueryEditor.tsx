@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Combobox, ComboboxOption, InlineField, Input, MultiCombobox, Stack } from '@grafana/ui';
+import { Combobox, ComboboxOption, InlineField, MultiCombobox, Stack } from '@grafana/ui';
 import { QueryEditorProps } from '@grafana/data';
 import { DataSource } from '../datasource';
 import { GenericEditor } from './GenericEditor';
@@ -7,10 +7,12 @@ import { StatCanEditor } from './StatCanEditor';
 import { CkanEditor, PORTALS } from './CkanEditor';
 import { WorldBankEditor } from './WorldBankEditor';
 import { NasaEditor } from './NasaEditor';
-import { EcccEditor, NwsEditor } from './WeatherEditor';
+import { DataCommonsEditor } from './DataCommonsEditor';
+import { CwopEditor, EcccEditor, NwsEditor, WeatherAnyEditor } from './WeatherEditor';
 import {
   BOC_ID,
   CKAN_ID,
+  CWOP_ID,
   DATACOMMONS_ID,
   DEFAULT_QUERY,
   ECCC_ID,
@@ -21,6 +23,7 @@ import {
   NWS_ID,
   STATCAN_ID,
   USGS_ID,
+  WEATHER_ID,
   WORLDBANK_ID,
 } from '../types';
 
@@ -65,6 +68,16 @@ const CONNECTORS: Array<ComboboxOption<string>> = [
     description: 'Canadian station observations and public weather alerts',
   },
   {
+    label: 'CWOP personal weather stations',
+    value: CWOP_ID,
+    description: 'Thousands of hobbyist stations (Citizen Weather Observer Program, via NOAA MADIS)',
+  },
+  {
+    label: 'Weather (by station, any network)',
+    value: WEATHER_ID,
+    description: 'Routes to the NWS, Environment Canada or CWOP from the station, e.g. eccc:CYOW, nws:KSEA, cwop:AS437',
+  },
+  {
     label: 'Open data catalogs (CKAN)',
     value: CKAN_ID,
     description: 'Government of Canada, provinces, cities: search and chart a dataset',
@@ -81,24 +94,15 @@ const MAGNITUDES: Array<ComboboxOption<string>> = [
   { label: 'All', value: 'all' },
 ];
 
-// Popular Data Commons statistical variables; any DCID can be typed in.
-const VARIABLES: Array<ComboboxOption<string>> = [
-  { label: 'Population', value: 'Count_Person', description: 'Count_Person' },
-  { label: 'Median age', value: 'Median_Age_Person', description: 'Median_Age_Person' },
-  { label: 'Median income', value: 'Median_Income_Person', description: 'Median_Income_Person' },
-  { label: 'Unemployment rate', value: 'UnemploymentRate_Person', description: 'UnemploymentRate_Person' },
-  { label: 'Life expectancy', value: 'LifeExpectancy_Person', description: 'LifeExpectancy_Person' },
-  {
-    label: 'GDP (nominal)',
-    value: 'Amount_EconomicActivity_GrossDomesticProduction_Nominal',
-    description: 'Amount_EconomicActivity_GrossDomesticProduction_Nominal',
-  },
-  { label: 'Deaths', value: 'Count_Death', description: 'Count_Death' },
-];
-
 const DEFAULT_PARAMS: Record<string, Record<string, string>> = {
   [USGS_ID]: { magnitude: '2.5' },
-  [DATACOMMONS_ID]: { variable: 'Count_Person', places: 'country/USA, country/IND, country/CHN' },
+  [DATACOMMONS_ID]: {
+    place: 'Earth',
+    place_name: 'World',
+    each: 'Country',
+    variable: 'Count_Person',
+    variable_names: 'Total population',
+  },
   // Unemployment rate, Canada (Labour Force Survey).
   [STATCAN_ID]: {
     table: '14100287',
@@ -114,6 +118,8 @@ const DEFAULT_PARAMS: Record<string, Record<string, string>> = {
   },
   [NASA_ID]: { dataset: 'power', lat: '45.42', lon: '-75.70', parameters: 'T2M' },
   [NWS_ID]: { dataset: 'observations', station: 'KNYC', variables: 'temperature' },
+  [WEATHER_ID]: { dataset: 'observations', station: 'eccc:CYOW', variables: 'temperature' },
+  [CWOP_ID]: { dataset: 'current', lat: '45.42', lon: '-75.70', radius_km: '25' },
   [ECCC_ID]: {
     dataset: 'observations',
     station: '6106001',
@@ -171,7 +177,7 @@ function BocSeries({
   );
 }
 
-export function QueryEditor({ query, onChange, onRunQuery, datasource, range }: Props) {
+export function QueryEditor({ query, onChange, onRunQuery, datasource, range, data }: Props) {
   // Grafana doesn't always pass getDefaultQuery() into the editor (e.g. when the
   // datasource is picked on a new panel), so fill the defaults in here too.
   const connectorId = query.connectorId ?? DEFAULT_QUERY.connectorId!;
@@ -218,36 +224,13 @@ export function QueryEditor({ query, onChange, onRunQuery, datasource, range }: 
         )}
       </Stack>
       {connectorId === DATACOMMONS_ID && (
-        <Stack gap={0}>
-          <InlineField
-            label="Variable"
-            labelWidth={14}
-            tooltip="A Data Commons statistical variable DCID. Pick a preset or type any DCID from datacommons.org/tools/statvar."
-          >
-            <Combobox
-              id="query-editor-variable"
-              options={VARIABLES}
-              value={params.variable ?? 'Count_Person'}
-              createCustomValue
-              onChange={(v) => update({ params: { ...params, variable: v.value } })}
-              width={40}
-            />
-          </InlineField>
-          <InlineField
-            label="Places"
-            labelWidth={14}
-            grow
-            tooltip="Comma-separated place DCIDs (country/USA, geoId/06), or an expression such as geoId/06<-containedInPlace+{typeOf:County}. Runs when the field loses focus."
-          >
-            <Input
-              id="query-editor-places"
-              value={params.places ?? ''}
-              placeholder="country/USA, country/IND"
-              onChange={(e) => onChange({ ...query, params: { ...params, places: e.currentTarget.value } })}
-              onBlur={onRunQuery}
-            />
-          </InlineField>
-        </Stack>
+        <DataCommonsEditor
+          query={{ ...query, params }}
+          onChange={onChange}
+          onRunQuery={onRunQuery}
+          datasource={datasource}
+          data={data}
+        />
       )}
       {connectorId === STATCAN_ID && (
         <StatCanEditor
@@ -269,11 +252,24 @@ export function QueryEditor({ query, onChange, onRunQuery, datasource, range }: 
         />
       )}
       {connectorId === NASA_ID && (
-        <NasaEditor query={{ ...query, params }} onChange={onChange} onRunQuery={onRunQuery} />
+        <NasaEditor query={{ ...query, params }} onChange={onChange} onRunQuery={onRunQuery} datasource={datasource} />
       )}
-      {connectorId === NWS_ID && <NwsEditor query={{ ...query, params }} onChange={onChange} onRunQuery={onRunQuery} />}
+      {connectorId === NWS_ID && (
+        <NwsEditor query={{ ...query, params }} onChange={onChange} onRunQuery={onRunQuery} datasource={datasource} />
+      )}
       {connectorId === ECCC_ID && (
         <EcccEditor query={{ ...query, params }} onChange={onChange} onRunQuery={onRunQuery} datasource={datasource} />
+      )}
+      {connectorId === CWOP_ID && (
+        <CwopEditor query={{ ...query, params }} onChange={onChange} onRunQuery={onRunQuery} datasource={datasource} />
+      )}
+      {connectorId === WEATHER_ID && (
+        <WeatherAnyEditor
+          query={{ ...query, params }}
+          onChange={onChange}
+          onRunQuery={onRunQuery}
+          datasource={datasource}
+        />
       )}
       {connectorId === CKAN_ID && (
         <CkanEditor

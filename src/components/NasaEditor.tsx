@@ -1,11 +1,14 @@
 import React from 'react';
-import { ComboboxOption, InlineField, Input, MultiCombobox, RadioButtonGroup, Stack } from '@grafana/ui';
+import { ComboboxOption, InlineField, MultiCombobox, RadioButtonGroup, Stack } from '@grafana/ui';
+import { DataSource } from '../datasource';
 import { MyQuery } from '../types';
+import { PlacePicker } from './PlacePicker';
 
 interface Props {
   query: MyQuery;
   onChange: (query: MyQuery) => void;
   onRunQuery: () => void;
+  datasource: DataSource;
 }
 
 const DATASETS = [
@@ -67,15 +70,13 @@ const list = (s?: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-export function NasaEditor({ query, onChange, onRunQuery }: Props) {
+export function NasaEditor({ query, onChange, onRunQuery, datasource }: Props) {
   const params = query.params ?? {};
   const dataset = params.dataset || 'power';
   const update = (patch: Record<string, string>) => {
     onChange({ ...query, params: { ...params, ...patch } });
     onRunQuery();
   };
-  const edit = (key: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    onChange({ ...query, params: { ...params, [key]: e.currentTarget.value } });
 
   return (
     <Stack direction="column" gap={0}>
@@ -85,32 +86,20 @@ export function NasaEditor({ query, onChange, onRunQuery }: Props) {
 
       {dataset === 'power' && (
         <>
-          <Stack gap={0}>
-            <InlineField
-              label="Latitude"
-              labelWidth={14}
-              tooltip="Decimal degrees, -90 to 90. Runs when the field loses focus."
-            >
-              <Input
-                id="nasa-lat"
-                width={14}
-                value={params.lat ?? ''}
-                placeholder="45.42"
-                onChange={edit('lat')}
-                onBlur={onRunQuery}
-              />
-            </InlineField>
-            <InlineField label="Longitude" tooltip="Decimal degrees, -180 to 180">
-              <Input
-                id="nasa-lon"
-                width={14}
-                value={params.lon ?? ''}
-                placeholder="-75.70"
-                onChange={edit('lon')}
-                onBlur={onRunQuery}
-              />
-            </InlineField>
-          </Stack>
+          <PlacePicker
+            datasource={datasource}
+            params={params}
+            onPatch={(patch, run) => {
+              onChange({ ...query, params: { ...params, ...patch } });
+              if (run) {
+                onRunQuery();
+              }
+            }}
+            onRunQuery={onRunQuery}
+            prefix="nasa"
+            label="Location"
+            tooltip="POWER's 0.5° grid cell containing this point"
+          />
           <InlineField
             label="Parameters"
             labelWidth={14}

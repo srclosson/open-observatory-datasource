@@ -2,10 +2,12 @@ package datacommons
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,7 +44,7 @@ type captured struct {
 
 func server(t *testing.T, status int, body string, got *captured) *httptest.Server {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if got != nil {
+		if got != nil && r.URL.Path == "/v2/observation" { // not the follow-up name lookup
 			*got = captured{r.URL.Query(), r.Header.Get("X-API-Key")}
 		}
 		w.WriteHeader(status)
@@ -88,7 +90,7 @@ func TestQueryBuildsRequestAndFrames(t *testing.T) {
 	require.Len(t, frames, 2) // sorted by place DCID
 	us, ca := frames[0], frames[1]
 	assert.Equal(t, "country/USA", label(t, us, "place"))
-	assert.Equal(t, "Count_Person · geoId/06", ca.Name)
+	assert.Equal(t, "geoId/06 · Count_Person", ca.Name) // place · variable (names when known)
 
 	// California: top facet only, 2019 filtered out, sorted ascending.
 	require.Equal(t, 2, ca.Fields[0].Len())
@@ -171,4 +173,90 @@ func TestSourceNameFallbacks(t *testing.T) {
 	assert.Equal(t, "OECD_Deaths", facetInfo{ProvenanceID: "dc/base/OECD_Deaths"}.sourceName())
 	assert.Equal(t, "www.cdc.gov", facetInfo{ProvenanceURL: "https://www.cdc.gov/nchs/"}.sourceName())
 	assert.Equal(t, "", facetInfo{}.sourceName())
+}
+
+func TestEntitiesFor(t *testing.T) {
+	cases := []struct {
+		name   string
+		params map[string]string
+		dcids  []string
+		expr   string
+	}{
+		{"place alone", map[string]string{"place": "country/CAN"}, []string{"country/CAN"}, ""},
+		{"place each", map[string]string{"place": "country/CAN", "each": "AdministrativeArea1"}, nil, "country/CAN<-containedInPlace+{typeOf:AdministrativeArea1}"},
+		{"each without place", map[string]string{"each": "Country"}, []string{"country/USA"}, ""},
+		{"legacy places", map[string]string{"place": "", "places": "country/USA, country/IND"}, []string{"country/USA", "country/IND"}, ""},
+		{"place wins", map[string]string{"place": "Earth", "places": "country/USA"}, []string{"Earth"}, ""},
+		{"legacy expression", map[string]string{"places": "geoId/06<-containedInPlace+{typeOf:County}"}, nil, "geoId/06<-containedInPlace+{typeOf:County}"},
+		{"blank each", map[string]string{"place": "geoId/53", "each": "  "}, []string{"geoId/53"}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dcids, expr := entitiesFor(c.params)
+			assert.Equal(t, c.dcids, dcids)
+			assert.Equal(t, c.expr, expr)
+		})
+	}
+}
+
+// manyPlaces is an observation response with n places for each variable.
+func manyPlaces(n int, variables ...string) string {
+	byVar := map[string]any{}
+	for _, v := range variables {
+		byEntity := map[string]any{}
+		for i := 0; i < n; i++ {
+			byEntity[fmt.Sprintf("country/C%03d", i)] = map[string]any{"orderedFacets": []any{map[string]any{
+				"facetId": "f", "earliestDate": "2020", "latestDate": "2020",
+				"observations": []any{map[string]any{"date": "2020", "value": i}},
+			}}}
+		}
+		byVar[v] = map[string]any{"byEntity": byEntity}
+	}
+	b, _ := json.Marshal(map[string]any{"byVariable": byVar, "facets": map[string]any{"f": map[string]any{}}})
+	return string(b)
+}
+
+func TestSeriesCaps(t *testing.T) {
+	ctx := context.Background()
+	q := func(body string, params map[string]string) ([]*data.Frame, error) {
+		srv := server(t, http.StatusOK, body, nil)
+		return NewWithBaseURL(srv.URL).Query(ctx, connectors.QueryParams{Params: params, TimeRange: years(2019, 2021)}, withKey)
+	}
+	frames, err := q(manyPlaces(257, "Count_Person"), map[string]string{"place": "Earth", "each": "Country", "variable": "Count_Person"})
+	require.NoError(t, err)
+	assert.Len(t, frames, 257)
+
+	_, err = q(manyPlaces(257, "A", "B"), map[string]string{"place": "Earth", "each": "Country", "variable": "A,B"})
+	assert.ErrorContains(t, err, "100")
+
+	_, err = q(manyPlaces(101, "Count_Person"), map[string]string{"places": "Earth<-containedInPlace+{typeOf:Country}"})
+	assert.ErrorContains(t, err, "100")
+
+	_, err = q(manyPlaces(501, "Count_Person"), map[string]string{"place": "Earth", "each": "Country"})
+	assert.ErrorContains(t, err, "500")
+}
+
+func TestFramesUseNames(t *testing.T) {
+	var doc observationResponse
+	require.NoError(t, json.Unmarshal([]byte(sampleResponse), &doc))
+	names := map[string]string{"country/USA": "United States", "Count_Person": "Total population"}
+	frames, err := buildFrames(doc, []string{"Count_Person"}, years(2020, 2022), names, maxSeries)
+	require.NoError(t, err)
+	require.Len(t, frames, 2)
+	us, ca := frames[0], frames[1]
+	assert.Equal(t, "United States · Total population", us.Name)
+	assert.Equal(t, "United States", label(t, us, "place"))
+	assert.Equal(t, "Total population", label(t, us, "variable"))
+	assert.Equal(t, "country/USA", label(t, us, "place_dcid"))
+	assert.Equal(t, "Count_Person", label(t, us, "variable_dcid"))
+	// No name known: DCIDs everywhere, as before.
+	assert.Equal(t, "geoId/06 · Total population", ca.Name)
+	assert.Equal(t, "geoId/06", label(t, ca, "place"))
+}
+
+func TestKeyRejectedMentionsSecret(t *testing.T) {
+	srv := server(t, http.StatusForbidden, `{"message":"no"}`, nil)
+	_, err := NewWithBaseURL(srv.URL).Query(context.Background(), connectors.QueryParams{}, withKey)
+	require.Error(t, err)
+	assert.True(t, strings.HasSuffix(err.Error(), "check you pasted the Key, not the Secret"), err.Error())
 }

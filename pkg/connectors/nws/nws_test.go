@@ -34,6 +34,14 @@ func fake(t *testing.T, got *[]*http.Request) *Connector {
 			   "temperature":{"unitCode":"wmoUnit:degF","value":50},
 			   "windSpeed":{"unitCode":"wmoUnit:m_s-1","value":2},
 			   "barometricPressure":{"unitCode":"wmoUnit:Pa","value":100300}}}]}`)
+		case "/stations/KNYC/observations/latest":
+			fmt.Fprint(w, `{"geometry":{"type":"Point","coordinates":[-73.97,40.78]},"properties":{"timestamp":"2026-11-28T15:51:00+00:00",
+			  "stationName":"New York City, Central Park","temperature":{"unitCode":"wmoUnit:degC","value":8.3},
+			  "windSpeed":{"unitCode":"wmoUnit:km_h-1","value":14.4},"windDirection":{"unitCode":"wmoUnit:degree_(angle)","value":225},
+			  "seaLevelPressure":{"unitCode":"wmoUnit:Pa","value":100260}}}`)
+		case "/stations/KZZZ/observations/latest":
+			w.WriteHeader(404)
+			fmt.Fprint(w, `{"title":"Not Found","detail":"Station not found"}`)
 		case "/stations/KZZZ/observations":
 			fmt.Fprint(w, `{"features":[]}`)
 		case "/points/40.7128,-74.0060":
@@ -181,4 +189,52 @@ func TestCentroid(t *testing.T) {
 	assert.Equal(t, 2.0, lon)
 	_, _, ok = Centroid([]byte(`null`))
 	assert.False(t, ok)
+}
+
+func TestAlertsAllAndUnknownArea(t *testing.T) {
+	var got []*http.Request
+	c := fake(t, &got)
+	for _, area := range []string{"all", "*", "ALL", "ny, all"} {
+		_, err := c.Query(context.Background(), q(map[string]string{"dataset": "alerts", "area": area}, time.Time{}, time.Time{}), connectors.ConnectorConfig{})
+		require.NoError(t, err)
+		assert.Empty(t, got[len(got)-1].URL.RawQuery, area)
+	}
+	_, err := c.Query(context.Background(), q(map[string]string{"dataset": "alerts", "area": "All states"}, time.Time{}, time.Time{}), connectors.ConnectorConfig{})
+	assert.ErrorContains(t, err, `unknown area "ALL STATES"`)
+}
+
+func TestCurrentOneRowPerStation(t *testing.T) {
+	var got []*http.Request
+	c := fake(t, &got)
+	frames, err := c.Query(context.Background(), q(map[string]string{"dataset": "current", "stations": "knyc, kzzz"}, time.Time{}, time.Time{}), connectors.ConnectorConfig{})
+	require.NoError(t, err)
+	f := frames[0]
+	require.Equal(t, 1, f.Rows(), "the failed station is left out")
+	assert.Contains(t, f.Meta.Notices[0].Text, "KZZZ")
+	get := func(name string) any {
+		fd, _ := f.FieldByName(name)
+		require.NotNil(t, fd, name)
+		v, _ := fd.ConcreteAt(0)
+		return v
+	}
+	assert.Equal(t, "KNYC", get("station"))
+	assert.Equal(t, "nws", get("source"))
+	assert.Equal(t, "New York City, Central Park", get("station_name"))
+	assert.Equal(t, 40.78, get("latitude"))
+	assert.Equal(t, 8.3, get("temperature"))
+	assert.InDelta(t, 1002.6, get("mslp"), 1e-9)
+	assert.Equal(t, "SW 14 km/h", get("wind"))
+	dew, _ := f.FieldByName("dewpoint")
+	assert.Nil(t, dew.At(0), "not reported")
+
+	_, err = c.Query(context.Background(), q(map[string]string{"dataset": "current", "stations": "kzzz"}, time.Time{}, time.Time{}), connectors.ConnectorConfig{})
+	assert.ErrorContains(t, err, "Station not found")
+	_, err = c.Query(context.Background(), q(map[string]string{"dataset": "current"}, time.Time{}, time.Time{}), connectors.ConnectorConfig{})
+	assert.ErrorContains(t, err, "list one or more stations")
+}
+
+func TestCompass(t *testing.T) {
+	for deg, want := range map[float64]string{0: "N", 359: "N", 225: "SW", -90: "W", 11.24: "N", 11.26: "NNE"} {
+		assert.Equal(t, want, Compass(deg), deg)
+	}
 }

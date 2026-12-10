@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,8 +27,11 @@ const stationsJSON = `{"features":[
  {"geometry":{"type":"Point","coordinates":[-105.1,69.1,20]},"properties":{"msc_id":"2400602","name":"CAMBRIDGE BAY GSN","iata_id":"CXCM","province_territory":"Nunavut"}}]}`
 
 func fake(t *testing.T, got *[]*http.Request) *Connector {
+	var mu sync.Mutex // the connector fetches stations in parallel
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		*got = append(*got, r)
+		mu.Unlock()
 		q := r.URL.Query()
 		switch r.URL.Path {
 		case "/collections/swob-stations/items":
@@ -129,6 +133,9 @@ func TestObservationsNearestStation(t *testing.T) {
 	assert.ErrorContains(t, err, "decimal degrees")
 	_, err = c.Query(context.Background(), q(map[string]string{"variables": "snow"}, now.Add(-time.Hour), now), connectors.ConnectorConfig{})
 	assert.ErrorContains(t, err, `unknown variable "snow"`)
+	frames, err := c.Query(context.Background(), q(map[string]string{"station": "CYOW", "variables": "temperature,wind_chill"}, now.Add(-2*time.Hour), now), connectors.ConnectorConfig{})
+	require.NoError(t, err, "NWS-only variables are skipped")
+	assert.Len(t, frames, 1)
 }
 
 func TestObservationsPageAndThin(t *testing.T) {
@@ -206,4 +213,49 @@ func TestAlertsRankedWithCentroids(t *testing.T) {
 	require.NoError(t, err)
 	v, _ := frames[0].Fields[1].ConcreteAt(1)
 	assert.Equal(t, "bulletin de submersion côtière", v)
+}
+
+func TestAlertsAllAndUnknownProvince(t *testing.T) {
+	var got []*http.Request
+	c := fake(t, &got)
+	for _, prov := range []string{"all", "*", "All"} {
+		_, err := c.Query(context.Background(), q(map[string]string{"dataset": "alerts", "province": prov}, time.Time{}, time.Time{}), connectors.ConnectorConfig{})
+		require.NoError(t, err)
+		assert.Empty(t, got[len(got)-1].URL.Query().Get("province"), prov)
+	}
+	_, err := c.Query(context.Background(), q(map[string]string{"dataset": "alerts", "province": "All of Canada"}, time.Time{}, time.Time{}), connectors.ConnectorConfig{})
+	assert.ErrorContains(t, err, `unknown province "All of Canada"`)
+}
+
+func TestCurrentUsesNewestValueOfEachVariable(t *testing.T) {
+	var got []*http.Request
+	c := fake(t, &got)
+	frames, err := c.Query(context.Background(), q(map[string]string{"dataset": "current", "stations": "CYOW,9999999"}, time.Time{}, time.Time{}), connectors.ConnectorConfig{})
+	require.NoError(t, err)
+	var obs *http.Request
+	for _, r := range got {
+		if r.URL.Path == "/collections/swob-realtime/items" && r.URL.Query().Get("msc_id-value") == "6106001" {
+			obs = r
+		}
+	}
+	require.NotNil(t, obs)
+	assert.Equal(t, "-obs_date_tm", obs.URL.Query().Get("sortby"))
+	assert.Equal(t, now.Add(-currentWindow).Format(time.RFC3339)+"/"+now.Format(time.RFC3339), obs.URL.Query().Get("datetime"))
+
+	f := frames[0]
+	require.Equal(t, 1, f.Rows())
+	assert.Contains(t, f.Meta.Notices[0].Text, "9999999")
+	get := func(name string) any {
+		fd, _ := f.FieldByName(name)
+		require.NotNil(t, fd, name)
+		v, _ := fd.ConcreteAt(0)
+		return v
+	}
+	assert.Equal(t, "eccc", get("source"))
+	assert.Equal(t, "CYOW", get("station"), "the id as asked for")
+	assert.Equal(t, "Ottawa/Macdonald-Cartier Interna", get("station_name"))
+	assert.Equal(t, 45.32, get("latitude"))
+	assert.Equal(t, 3.8, get("temperature"), "the first (newest) record")
+	assert.Equal(t, 10.0, get("wind_speed"))
+	assert.Equal(t, time.Date(2026, 11, 28, 15, 0, 0, 0, time.UTC), get("time"))
 }

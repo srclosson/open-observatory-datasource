@@ -8,6 +8,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/openobservatory/openobservatory/pkg/connectors"
@@ -107,4 +108,22 @@ func TestQueryDataPassesFormSpecToConnector(t *testing.T) {
 	require.NoError(t, res.Error)
 	require.JSONEq(t, `{"baseUrl": "https://x.org"}`, fake.got.Params["spec"])
 	require.Equal(t, "1", fake.got.Params["a"])
+}
+
+func TestCheckHealthDoesNotNeedTheGenericKey(t *testing.T) {
+	d := &Datasource{}
+	check := func(secure map[string]string) *backend.CheckHealthResult {
+		res, err := d.CheckHealth(context.Background(), &backend.CheckHealthRequest{PluginContext: backend.PluginContext{
+			DataSourceInstanceSettings: &backend.DataSourceInstanceSettings{JSONData: []byte(`{}`), DecryptedSecureJSONData: secure},
+		}})
+		require.NoError(t, err)
+		return res
+	}
+	res := check(map[string]string{})
+	assert.Equal(t, backend.HealthStatusOk, res.Status)
+	assert.Contains(t, res.Message, "Data Commons key is not set")
+
+	res = check(map[string]string{"dataCommonsApiKey": "k"})
+	assert.Equal(t, backend.HealthStatusOk, res.Status)
+	assert.NotContains(t, res.Message, "not set")
 }

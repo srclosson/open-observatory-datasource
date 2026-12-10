@@ -12,11 +12,12 @@ import (
 	"github.com/openobservatory/openobservatory/pkg/connectors"
 	"github.com/openobservatory/openobservatory/pkg/connectors/boc"
 	"github.com/openobservatory/openobservatory/pkg/connectors/ckan"
+	"github.com/openobservatory/openobservatory/pkg/connectors/datacommons"
 	"github.com/openobservatory/openobservatory/pkg/connectors/eccc"
 	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
 	"github.com/openobservatory/openobservatory/pkg/connectors/statcan"
 	"github.com/openobservatory/openobservatory/pkg/connectors/worldbank"
-	"github.com/openobservatory/openobservatory/pkg/models"
+	"github.com/openobservatory/openobservatory/pkg/geocode"
 )
 
 var (
@@ -30,7 +31,7 @@ var (
 // connectors are registered first.
 func NewDatasource(_ context.Context, _ backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
 	RegisterBuiltins()
-	return &Datasource{generic: generic.New(), statcan: statcanConnector, boc: bocConnector, ckan: ckanConnector, worldbank: worldbankConn, eccc: ecccConn}, nil
+	return &Datasource{generic: generic.New(), statcan: statcanConnector, boc: bocConnector, ckan: ckanConnector, worldbank: worldbankConn, eccc: ecccConn, geocoder: geocoder, datacommons: dataCommonsConn}, nil
 }
 
 // Datasource routes each query to the connector it names and serves the
@@ -43,6 +44,9 @@ type Datasource struct {
 
 	worldbank *worldbank.Connector // indicator and country lists
 	eccc      *eccc.Connector      // weather station search
+
+	geocoder    *geocode.Client        // place picker search
+	datacommons *datacommons.Connector // places containing a point
 }
 
 // Dispose is called when the datasource settings change; nothing to clean up.
@@ -108,22 +112,13 @@ func (d *Datasource) query(ctx context.Context, pCtx backend.PluginContext, quer
 	return backend.DataResponse{Frames: frames}
 }
 
-// CheckHealth handles the "Save & test" button on the datasource page.
+// CheckHealth handles the "Save & test" button on the datasource page. No
+// key is required (most connectors need none); it says whether the Data
+// Commons key is set, since that connector needs it.
 func (d *Datasource) CheckHealth(_ context.Context, req *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
-	res := &backend.CheckHealthResult{}
-	config, err := models.LoadPluginSettings(*req.PluginContext.DataSourceInstanceSettings)
-	if err != nil {
-		res.Status = backend.HealthStatusError
-		res.Message = "Unable to load settings"
-		return res, nil
+	msg := "Data source is working"
+	if s := req.PluginContext.DataSourceInstanceSettings; s == nil || s.DecryptedSecureJSONData[datacommons.SecureKey] == "" {
+		msg += ". The Data Commons key is not set, so Google Data Commons queries will fail; paste the Key (not the Secret) from apikeys.datacommons.org"
 	}
-	if config.Secrets.ApiKey == "" {
-		res.Status = backend.HealthStatusError
-		res.Message = "API key is missing"
-		return res, nil
-	}
-	return &backend.CheckHealthResult{
-		Status:  backend.HealthStatusOk,
-		Message: "Data source is working",
-	}, nil
+	return &backend.CheckHealthResult{Status: backend.HealthStatusOk, Message: msg}, nil
 }

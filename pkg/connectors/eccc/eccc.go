@@ -135,7 +135,8 @@ func (c *Connector) DiscoverParameters(context.Context) []connectors.Parameter {
 		keys[i] = v.Key
 	}
 	return []connectors.Parameter{
-		{Name: "dataset", Type: "enum", Options: []string{DatasetObservations, DatasetAlerts}, Default: DatasetObservations},
+		{Name: "dataset", Type: "enum", Options: []string{DatasetObservations, DatasetCurrent, DatasetAlerts}, Default: DatasetObservations},
+		{Name: "stations", Description: "Current conditions: station ids, comma-separated", Type: "string", SupportsVariable: true},
 		{Name: "station", Description: "Station MSC id or ICAO code (e.g. 6106001, CYOW); empty = nearest to lat/lon", Type: "string", Default: defaultStation, SupportsVariable: true},
 		{Name: "lat", Description: "Latitude (nearest station, or alerts at a point)", Type: "number", SupportsVariable: true},
 		{Name: "lon", Description: "Longitude", Type: "number", SupportsVariable: true},
@@ -161,10 +162,12 @@ func (c *Connector) Query(ctx context.Context, p connectors.QueryParams, _ conne
 	switch ds := p.Params["dataset"]; ds {
 	case "", DatasetObservations:
 		return c.queryObservations(ctx, p)
+	case DatasetCurrent:
+		return c.queryCurrent(ctx, p)
 	case DatasetAlerts:
 		return c.queryAlerts(ctx, p)
 	default:
-		return nil, fmt.Errorf("unknown ECCC dataset %q (use observations or alerts)", ds)
+		return nil, fmt.Errorf("unknown ECCC dataset %q (use observations, current or alerts)", ds)
 	}
 }
 
@@ -565,6 +568,9 @@ func pickVariables(s string) ([]variable, error) {
 				break
 			}
 		}
+		if !found && sharedOnly(k) {
+			continue // an NWS variable ECCC doesn't publish (e.g. wind_chill): no series
+		}
 		if !found {
 			names := make([]string, len(variables))
 			for i, v := range variables {
@@ -574,6 +580,17 @@ func pickVariables(s string) ([]variable, error) {
 		}
 	}
 	return out, nil
+}
+
+// sharedOnly reports a shared variable key (nws.Variables) that SWOB lacks,
+// so one query can serve both networks.
+func sharedOnly(k string) bool {
+	for _, v := range nws.Variables {
+		if v.Key == strings.ToLower(k) {
+			return true
+		}
+	}
+	return false
 }
 
 // --- alerts ---
@@ -587,7 +604,10 @@ func (c *Connector) queryAlerts(ctx context.Context, p connectors.QueryParams) (
 		lang = "en"
 	}
 	q := url.Values{"f": {"json"}, "lang": {lang}, "limit": {"2000"}}
-	if prov := strings.ToUpper(strings.TrimSpace(p.Params["province"])); prov != "" {
+	if prov := strings.ToUpper(strings.TrimSpace(p.Params["province"])); !isAll(prov) {
+		if !provinces[prov] {
+			return nil, fmt.Errorf("unknown province %q (use a two-letter code such as ON, QC or BC, or all)", p.Params["province"])
+		}
 		q.Set("province", prov)
 	}
 	if lat, lon := strings.TrimSpace(p.Params["lat"]), strings.TrimSpace(p.Params["lon"]); lat != "" || lon != "" {
@@ -703,6 +723,17 @@ func (c *Connector) queryAlerts(ctx context.Context, p connectors.QueryParams) (
 	)
 	f.SetMeta(&data.FrameMeta{PreferredVisualization: data.VisTypeTable})
 	return []*data.Frame{f}, nil
+}
+
+// provinces are the codes the weather-alerts collection uses.
+var provinces = map[string]bool{"AB": true, "BC": true, "MB": true, "NB": true, "NL": true, "NS": true, "NT": true,
+	"NU": true, "ON": true, "PE": true, "QC": true, "SK": true, "YT": true}
+
+// isAll reports a filter that means "everywhere": empty, "all" or "*"
+// (dashboard variables can't carry an empty value reliably).
+func isAll(s string) bool {
+	s = strings.ToLower(strings.TrimSpace(s))
+	return s == "" || s == "all" || s == "*"
 }
 
 // --- helpers ---

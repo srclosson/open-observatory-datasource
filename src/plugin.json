@@ -11,7 +11,19 @@
     "author": {
       "name": "Openobservatory"
     },
-    "keywords": ["datasource", "open data", "statistics", "government", "statcan", "ckan", "data commons", "usgs", "world bank", "nasa", "climate"],
+    "keywords": [
+      "datasource",
+      "open data",
+      "statistics",
+      "government",
+      "statcan",
+      "ckan",
+      "data commons",
+      "usgs",
+      "world bank",
+      "nasa",
+      "climate"
+    ],
     "logos": {
       "small": "img/logo.svg",
       "large": "img/logo.svg"

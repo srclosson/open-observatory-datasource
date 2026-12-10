@@ -36,12 +36,15 @@ const (
 	defaultPlaces   = "country/USA"
 	maxVariables    = 5
 	maxSeries       = 100
+	maxSeriesEach   = 500 // one measure across every place of a type ("each")
 )
 
 // Connector implements connectors.Connector for Data Commons.
 type Connector struct {
-	baseURL string
+	baseURL string // api.datacommons.org (keyed)
+	site    string // datacommons.org website backend (keyless browse calls)
 	client  *http.Client
+	browse  *browseCaches
 }
 
 // New creates a connector for the public Data Commons API.
@@ -49,10 +52,15 @@ func New() *Connector { return NewWithBaseURL(DefaultBaseURL) }
 
 // NewWithBaseURL creates a connector against another base URL (tests, or a
 // custom Data Commons instance).
-func NewWithBaseURL(baseURL string) *Connector {
+func NewWithBaseURL(baseURL string) *Connector { return NewWithURLs(baseURL, DefaultSiteURL) }
+
+// NewWithURLs creates a connector against other API and website base URLs (tests).
+func NewWithURLs(apiURL, siteURL string) *Connector {
 	return &Connector{
-		baseURL: strings.TrimRight(baseURL, "/"),
+		baseURL: strings.TrimRight(apiURL, "/"),
+		site:    strings.TrimRight(siteURL, "/"),
 		client:  &http.Client{Timeout: 15 * time.Second},
+		browse:  newBrowseCaches(),
 	}
 }
 
@@ -210,9 +218,9 @@ func (c *Connector) Query(ctx context.Context, p connectors.QueryParams, cfg con
 	if len(variables) > maxVariables {
 		return nil, fmt.Errorf("at most %d variables per query, got %d", maxVariables, len(variables))
 	}
-	places := strings.TrimSpace(p.Params["places"])
-	if places == "" {
-		places = defaultPlaces
+	limit := maxSeries
+	if strings.TrimSpace(p.Params["each"]) != "" && len(variables) == 1 {
+		limit = maxSeriesEach
 	}
 
 	q := url.Values{}
@@ -220,14 +228,14 @@ func (c *Connector) Query(ctx context.Context, p connectors.QueryParams, cfg con
 	for _, v := range variables {
 		q.Add("variable.dcids", v)
 	}
-	if isExpression(places) {
-		q.Set("entity.expression", places)
+	dcids, expression := entitiesFor(p.Params)
+	if expression != "" {
+		q.Set("entity.expression", expression)
 	} else {
-		list := splitList(places)
-		if len(list)*len(variables) > maxSeries {
-			return nil, fmt.Errorf("too many series (%d places x %d variables); the limit is %d", len(list), len(variables), maxSeries)
+		if len(dcids)*len(variables) > limit {
+			return nil, fmt.Errorf("too many series (%d places x %d variables); the limit is %d", len(dcids), len(variables), limit)
 		}
-		for _, e := range list {
+		for _, e := range dcids {
 			q.Add("entity.dcids", e)
 		}
 	}
@@ -247,7 +255,7 @@ func (c *Connector) Query(ctx context.Context, p connectors.QueryParams, cfg con
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
-		return nil, fmt.Errorf("data commons rejected the API key (HTTP %d); check the Data Commons key on the datasource config page", resp.StatusCode)
+		return nil, fmt.Errorf("data commons rejected the API key (HTTP %d); check the Data Commons key on the datasource config page: check you pasted the Key, not the Secret", resp.StatusCode)
 	case resp.StatusCode >= 400:
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		return nil, fmt.Errorf("data commons: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
@@ -257,10 +265,51 @@ func (c *Connector) Query(ctx context.Context, p connectors.QueryParams, cfg con
 	if err := json.NewDecoder(resp.Body).Decode(&doc); err != nil {
 		return nil, fmt.Errorf("decode data commons response: %w", err)
 	}
-	return buildFrames(doc, variables, p.TimeRange)
+	return buildFrames(doc, variables, p.TimeRange, c.Names(ctx, frameDCIDs(doc, variables), key), limit)
 }
 
-func buildFrames(doc observationResponse, variables []string, tr data.TimeRange) ([]*data.Frame, error) {
+// entitiesFor turns the query's places into DCIDs or an entity expression.
+// The tree editor's place (+ each child type) supersedes the legacy places
+// list, which may itself be an expression.
+func entitiesFor(p map[string]string) (dcids []string, expression string) {
+	if place := strings.TrimSpace(p["place"]); place != "" {
+		if each := strings.TrimSpace(p["each"]); each != "" {
+			return nil, place + "<-containedInPlace+{typeOf:" + each + "}"
+		}
+		return []string{place}, ""
+	}
+	places := strings.TrimSpace(p["places"])
+	if places == "" {
+		places = defaultPlaces
+	}
+	if isExpression(places) {
+		return nil, places
+	}
+	return splitList(places), ""
+}
+
+// frameDCIDs lists the variables and places in a response, for naming.
+func frameDCIDs(doc observationResponse, variables []string) []string {
+	out := append([]string(nil), variables...)
+	seen := map[string]bool{}
+	for _, v := range variables {
+		for e := range doc.ByVariable[v].ByEntity {
+			if !seen[e] {
+				seen[e] = true
+				out = append(out, e)
+			}
+		}
+	}
+	return out
+}
+
+func buildFrames(doc observationResponse, variables []string, tr data.TimeRange, names map[string]string, limit int) ([]*data.Frame, error) {
+	name := func(dcid string) string {
+		if n := names[dcid]; n != "" {
+			return n
+		}
+		return dcid
+	}
 	var out []*data.Frame
 	series := 0
 	var earliest, latest string // data span across all series, for the no-data notice
@@ -279,8 +328,8 @@ func buildFrames(doc observationResponse, variables []string, tr data.TimeRange)
 				continue
 			}
 			series++
-			if series > maxSeries {
-				return nil, fmt.Errorf("query matched more than %d series; narrow the places or variables", maxSeries)
+			if series > limit {
+				return nil, fmt.Errorf("query matched more than %d series; narrow the places or variables", limit)
 			}
 			// Data Commons orders facets best-first; use the top-ranked source.
 			top := facets[0]
@@ -312,12 +361,15 @@ func buildFrames(doc observationResponse, variables []string, tr data.TimeRange)
 			}
 			sort.Slice(points, func(i, j int) bool { return points[i].t.Before(points[j].t) })
 
-			labels := map[string]string{"variable": variable, "place": entity}
+			labels := map[string]string{
+				"variable": name(variable), "place": name(entity),
+				"variable_dcid": variable, "place_dcid": entity,
+			}
 			// Sources differ in cadence (e.g. monthly vs yearly deaths); say which.
 			if facet.ObservationPeriod != "" {
 				labels["period"] = facet.ObservationPeriod
 			}
-			b := frames.New(variable+" · "+entity, labels)
+			b := frames.New(name(entity)+" · "+name(variable), labels)
 			for _, pt := range points {
 				b.Append(pt.t, pt.v)
 			}
