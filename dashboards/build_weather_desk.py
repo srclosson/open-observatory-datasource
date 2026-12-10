@@ -18,7 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DS = {"name": "open-observatory"}
-GROUP = "openobservatory-openobservatory-datasource"
+GROUP = "stephclosson-openobservatory-datasource"
 CARD = (HERE / "card.html").read_text()
 
 # The station catalog: the overview map/table and the station view's dropdown.

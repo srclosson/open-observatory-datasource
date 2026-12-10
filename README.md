@@ -38,7 +38,7 @@ Requests to private and loopback addresses are blocked, so the generic connector
 apiVersion: 1
 datasources:
   - name: Open Observatory
-    type: openobservatory-openobservatory-datasource
+    type: stephclosson-openobservatory-datasource
     access: proxy
     secureJsonData:
       dataCommonsApiKey: ${DATACOMMONS_API_KEY}

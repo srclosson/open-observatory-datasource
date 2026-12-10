@@ -9,7 +9,7 @@
 #   docker run -d -p 3000:3000 openobservatory-plugin:latest
 #
 # The resulting container is a Grafana instance with the plugin installed under
-# /var/lib/grafana/plugins/openobservatory-openobservatory-datasource/.
+# /var/lib/grafana/plugins/stephclosson-openobservatory-datasource/.
 #
 # The backend is built for the container's own arch (BuildKit runs the build
 # stage for the target platform), so it always matches the runtime image arch.
@@ -19,7 +19,7 @@ ARG GO_VERSION=1.26.5
 ARG NODE_VERSION=24
 ARG GRAFANA_IMAGE=grafana/grafana
 ARG GRAFANA_VERSION=13.2.4
-ARG PLUGIN_ID=openobservatory-openobservatory-datasource
+ARG PLUGIN_ID=stephclosson-openobservatory-datasource
 ARG MAGE_VERSION=v1.17.2
 
 # --- Backend (Go) ----------------------------------------------------------------

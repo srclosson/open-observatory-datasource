@@ -88,7 +88,7 @@
                     "hidden": false,
                     "query": {
                       "kind": "DataQuery",
-                      "group": "openobservatory-openobservatory-datasource",
+                      "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
                       "datasource": {
                         "name": "open-observatory"
@@ -223,7 +223,7 @@
                     "hidden": false,
                     "query": {
                       "kind": "DataQuery",
-                      "group": "openobservatory-openobservatory-datasource",
+                      "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
                       "datasource": {
                         "name": "open-observatory"
@@ -422,7 +422,7 @@
                     "hidden": false,
                     "query": {
                       "kind": "DataQuery",
-                      "group": "openobservatory-openobservatory-datasource",
+                      "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
                       "datasource": {
                         "name": "open-observatory"
@@ -560,7 +560,7 @@
                     "hidden": false,
                     "query": {
                       "kind": "DataQuery",
-                      "group": "openobservatory-openobservatory-datasource",
+                      "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
                       "datasource": {
                         "name": "open-observatory"
@@ -752,7 +752,7 @@
                     "hidden": false,
                     "query": {
                       "kind": "DataQuery",
-                      "group": "openobservatory-openobservatory-datasource",
+                      "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
                       "datasource": {
                         "name": "open-observatory"
@@ -889,7 +889,7 @@
                     "hidden": false,
                     "query": {
                       "kind": "DataQuery",
-                      "group": "openobservatory-openobservatory-datasource",
+                      "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
                       "datasource": {
                         "name": "open-observatory"
@@ -1077,7 +1077,7 @@
                     "hidden": false,
                     "query": {
                       "kind": "DataQuery",
-                      "group": "openobservatory-openobservatory-datasource",
+                      "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
                       "datasource": {
                         "name": "open-observatory"
@@ -1193,7 +1193,7 @@
                     "hidden": false,
                     "query": {
                       "kind": "DataQuery",
-                      "group": "openobservatory-openobservatory-datasource",
+                      "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
                       "datasource": {
                         "name": "open-observatory"
