@@ -1,0 +1,80 @@
+<html>
+<head>
+<style>
+  body { margin: 0; font-family: inherit; }
+  .card { padding: 12px 16px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
+  .where { font-size: 13px; opacity: .7; letter-spacing: .04em; text-transform: uppercase; }
+  .now { display: flex; align-items: baseline; gap: 14px; }
+  .temp { font-size: 64px; font-weight: 600; line-height: 1; }
+  .feels { font-size: 14px; opacity: .75; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; font-size: 15px; }
+  .grid div span { display: block; font-size: 11px; opacity: .6; text-transform: uppercase; letter-spacing: .05em; }
+  .foot { margin-top: auto; font-size: 11px; opacity: .55; }
+  .up { color: #3fb950; } .down { color: #f85149; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="where" id="where">Loading…</div>
+    <div class="now"><div class="temp" id="temp">--</div><div class="feels" id="feels"></div></div>
+    <div class="grid">
+      <div><span>Wind</span><b id="wind">--</b></div>
+      <div><span>Humidity</span><b id="hum">--</b></div>
+      <div><span>Dew point</span><b id="dew">--</b></div>
+      <div><span>Pressure</span><b id="pres">--</b></div>
+    </div>
+    <div class="foot" id="foot"></div>
+  </div>
+  <script>
+    function series(data, variable) {
+      for (const f of data) {
+        const v = f.fields.find(x => x.name === 'variable');
+        if (v && Array.from(v.values)[0] === variable) {
+          const t = Array.from(f.fields.find(x => x.name === 'Time').values);
+          const y = Array.from(f.fields.find(x => x.name === 'Value').values);
+          const name = f.fields.find(x => x.name === 'station_name');
+          return { t, y, station: name ? Array.from(name.values)[0] : '' };
+        }
+      }
+      return null;
+    }
+    const last = s => (s && s.y.length ? s.y[s.y.length - 1] : null);
+    const fmt = (v, d) => (v === null || v === undefined ? '--' : v.toFixed(d));
+    function compass(deg) {
+      const pts = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+      return pts[Math.round(((deg % 360) / 22.5)) % 16];
+    }
+    // Pressure change over the last 3 hours, the forecaster's tendency.
+    function tendency(s) {
+      if (!s || s.y.length < 2) return '';
+      const tEnd = s.t[s.t.length - 1], yEnd = s.y[s.y.length - 1];
+      let i = s.t.length - 1;
+      while (i > 0 && tEnd - s.t[i] < 3 * 3600 * 1000) i--;
+      const d = yEnd - s.y[i];
+      if (Math.abs(d) < 0.5) return ' <span>steady</span>';
+      return d > 0 ? ' <b class="up">▲ ' + d.toFixed(1) + '</b>' : ' <b class="down">▼ ' + (-d).toFixed(1) + '</b>';
+    }
+    function onDivPanelDataUpdate(data) {
+      const temp = series(data, 'temperature'), dew = series(data, 'dewpoint'), hum = series(data, 'humidity');
+      const ws = series(data, 'wind_speed'), wg = series(data, 'wind_gust'), wd = series(data, 'wind_direction');
+      const p = series(data, 'mslp') || series(data, 'pressure');
+      const chill = series(data, 'wind_chill');
+      const any = temp || dew || ws || p;
+      document.getElementById('where').textContent = any ? any.station : 'No observations in this range';
+      document.getElementById('temp').textContent = fmt(last(temp), 0) + '°';
+      const c = last(chill);
+      document.getElementById('feels').textContent = c !== null && last(temp) !== null && c < last(temp) - 1 ? 'Wind chill ' + fmt(c, 0) + '°' : '';
+      let wind = last(ws) === null ? '--' : (last(ws) < 1 ? 'Calm' : (last(wd) !== null ? compass(last(wd)) + ' ' : '') + fmt(last(ws), 0) + ' km/h');
+      if (last(wg) !== null && wg.t[wg.t.length - 1] >= (ws ? ws.t[ws.t.length - 1] : 0) - 3600e3) wind += ', gusts ' + fmt(last(wg), 0);
+      document.getElementById('wind').textContent = wind;
+      document.getElementById('hum').textContent = fmt(last(hum), 0) + ' %';
+      document.getElementById('dew').textContent = fmt(last(dew), 0) + '°';
+      document.getElementById('pres').innerHTML = fmt(last(p), 1) + ' hPa' + tendency(p);
+      if (temp && temp.t.length) {
+        const at = new Date(temp.t[temp.t.length - 1]);
+        document.getElementById('foot').textContent = 'Observed ' + at.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,1719 @@
+{
+  "apiVersion": "dashboard.grafana.app/v2",
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "weather-station"
+  },
+  "spec": {
+    "title": "Weather Desk · Station",
+    "description": "One station's conditions and the alerts covering it. Opened from Weather Desk with the station set.",
+    "tags": [
+      "weather",
+      "open-observatory"
+    ],
+    "editable": true,
+    "cursorSync": "Crosshair",
+    "liveNow": false,
+    "preload": false,
+    "links": [
+      {
+        "title": "← Weather Desk",
+        "type": "link",
+        "icon": "",
+        "tooltip": "",
+        "url": "/d/weather-desk/weather-desk",
+        "tags": [],
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": false,
+        "keepTime": true
+      },
+      {
+        "title": "Data: ECCC MSC GeoMet (OGL-Canada) · NWS (public domain) · CWOP via NOAA MADIS",
+        "type": "link",
+        "icon": "",
+        "tooltip": "",
+        "url": "https://api.weather.gc.ca",
+        "tags": [],
+        "asDropdown": false,
+        "targetBlank": true,
+        "includeVars": false,
+        "keepTime": false
+      }
+    ],
+    "annotations": [
+      {
+        "kind": "AnnotationQuery",
+        "spec": {
+          "query": {
+            "kind": "DataQuery",
+            "group": "grafana",
+            "version": "v0",
+            "datasource": {
+              "name": "-- Grafana --"
+            },
+            "spec": {}
+          },
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "builtIn": true,
+          "legacyOptions": {
+            "type": "dashboard"
+          }
+        }
+      }
+    ],
+    "timeSettings": {
+      "timezone": "browser",
+      "from": "now-48h",
+      "to": "now",
+      "autoRefresh": "5m",
+      "autoRefreshIntervals": [
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h"
+      ],
+      "hideTimepicker": false,
+      "fiscalYearStartMonth": 0
+    },
+    "variables": [
+      {
+        "kind": "CustomVariable",
+        "spec": {
+          "name": "station",
+          "label": "Station",
+          "description": "Pick a station, or type network:id (eccc:CYQM, nws:KBTV, cwop:AS437)",
+          "query": "Ottawa, ON : eccc:CYOW,Toronto, ON : eccc:CYYZ,Montréal, QC : eccc:CYUL,Québec City, QC : eccc:CYQB,Halifax, NS : eccc:CYHZ,St. John's, NL : eccc:CYYT,Winnipeg, MB : eccc:CYWG,Regina, SK : eccc:CYQR,Saskatoon, SK : eccc:CYXE,Calgary, AB : eccc:CYYC,Edmonton, AB : eccc:CYEG,Vancouver, BC : eccc:CYVR,Victoria, BC : eccc:CYYJ,Whitehorse, YT : eccc:CYXY,Yellowknife, NT : eccc:CYZF,Iqaluit, NU : eccc:CYFB,New York, NY : nws:KNYC,Boston, MA : nws:KBOS,Washington, DC : nws:KDCA,Atlanta, GA : nws:KATL,Miami, FL : nws:KMIA,Chicago, IL : nws:KORD,Minneapolis, MN : nws:KMSP,Dallas–Fort Worth, TX : nws:KDFW,New Orleans, LA : nws:KMSY,Denver, CO : nws:KDEN,Phoenix, AZ : nws:KPHX,Salt Lake City, UT : nws:KSLC,Los Angeles, CA : nws:KLAX,Seattle, WA : nws:KSEA,Buffalo, NY : nws:KBUF,Anchorage, AK : nws:PANC",
+          "current": {
+            "text": "Ottawa, ON",
+            "value": "eccc:CYOW"
+          },
+          "options": [
+            {
+              "selected": true,
+              "text": "Ottawa, ON",
+              "value": "eccc:CYOW"
+            },
+            {
+              "selected": false,
+              "text": "Toronto, ON",
+              "value": "eccc:CYYZ"
+            },
+            {
+              "selected": false,
+              "text": "Montréal, QC",
+              "value": "eccc:CYUL"
+            },
+            {
+              "selected": false,
+              "text": "Québec City, QC",
+              "value": "eccc:CYQB"
+            },
+            {
+              "selected": false,
+              "text": "Halifax, NS",
+              "value": "eccc:CYHZ"
+            },
+            {
+              "selected": false,
+              "text": "St. John's, NL",
+              "value": "eccc:CYYT"
+            },
+            {
+              "selected": false,
+              "text": "Winnipeg, MB",
+              "value": "eccc:CYWG"
+            },
+            {
+              "selected": false,
+              "text": "Regina, SK",
+              "value": "eccc:CYQR"
+            },
+            {
+              "selected": false,
+              "text": "Saskatoon, SK",
+              "value": "eccc:CYXE"
+            },
+            {
+              "selected": false,
+              "text": "Calgary, AB",
+              "value": "eccc:CYYC"
+            },
+            {
+              "selected": false,
+              "text": "Edmonton, AB",
+              "value": "eccc:CYEG"
+            },
+            {
+              "selected": false,
+              "text": "Vancouver, BC",
+              "value": "eccc:CYVR"
+            },
+            {
+              "selected": false,
+              "text": "Victoria, BC",
+              "value": "eccc:CYYJ"
+            },
+            {
+              "selected": false,
+              "text": "Whitehorse, YT",
+              "value": "eccc:CYXY"
+            },
+            {
+              "selected": false,
+              "text": "Yellowknife, NT",
+              "value": "eccc:CYZF"
+            },
+            {
+              "selected": false,
+              "text": "Iqaluit, NU",
+              "value": "eccc:CYFB"
+            },
+            {
+              "selected": false,
+              "text": "New York, NY",
+              "value": "nws:KNYC"
+            },
+            {
+              "selected": false,
+              "text": "Boston, MA",
+              "value": "nws:KBOS"
+            },
+            {
+              "selected": false,
+              "text": "Washington, DC",
+              "value": "nws:KDCA"
+            },
+            {
+              "selected": false,
+              "text": "Atlanta, GA",
+              "value": "nws:KATL"
+            },
+            {
+              "selected": false,
+              "text": "Miami, FL",
+              "value": "nws:KMIA"
+            },
+            {
+              "selected": false,
+              "text": "Chicago, IL",
+              "value": "nws:KORD"
+            },
+            {
+              "selected": false,
+              "text": "Minneapolis, MN",
+              "value": "nws:KMSP"
+            },
+            {
+              "selected": false,
+              "text": "Dallas–Fort Worth, TX",
+              "value": "nws:KDFW"
+            },
+            {
+              "selected": false,
+              "text": "New Orleans, LA",
+              "value": "nws:KMSY"
+            },
+            {
+              "selected": false,
+              "text": "Denver, CO",
+              "value": "nws:KDEN"
+            },
+            {
+              "selected": false,
+              "text": "Phoenix, AZ",
+              "value": "nws:KPHX"
+            },
+            {
+              "selected": false,
+              "text": "Salt Lake City, UT",
+              "value": "nws:KSLC"
+            },
+            {
+              "selected": false,
+              "text": "Los Angeles, CA",
+              "value": "nws:KLAX"
+            },
+            {
+              "selected": false,
+              "text": "Seattle, WA",
+              "value": "nws:KSEA"
+            },
+            {
+              "selected": false,
+              "text": "Buffalo, NY",
+              "value": "nws:KBUF"
+            },
+            {
+              "selected": false,
+              "text": "Anchorage, AK",
+              "value": "nws:PANC"
+            }
+          ],
+          "multi": false,
+          "includeAll": false,
+          "hide": "dontHide",
+          "skipUrlSync": false,
+          "allowCustomValue": true
+        }
+      },
+      {
+        "kind": "TextVariable",
+        "spec": {
+          "name": "lat",
+          "label": "Latitude",
+          "query": "",
+          "current": {
+            "text": "",
+            "value": ""
+          },
+          "hide": "hideVariable",
+          "skipUrlSync": false
+        }
+      },
+      {
+        "kind": "TextVariable",
+        "spec": {
+          "name": "lon",
+          "label": "Longitude",
+          "query": "",
+          "current": {
+            "text": "",
+            "value": ""
+          },
+          "hide": "hideVariable",
+          "skipUrlSync": false
+        }
+      }
+    ],
+    "elements": {
+      "card": {
+        "kind": "Panel",
+        "spec": {
+          "id": 1,
+          "title": "Now",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "observations",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}",
+                          "variables": "temperature,dewpoint,humidity,wind_speed,wind_gust,wind_direction,mslp,pressure,wind_chill"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stephanieclosson-div-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "editor": {
+                  "content": "<html>\n<head>\n<style>\n  body { margin: 0; font-family: inherit; }\n  .card { padding: 12px 16px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }\n  .where { font-size: 13px; opacity: .7; letter-spacing: .04em; text-transform: uppercase; }\n  .now { display: flex; align-items: baseline; gap: 14px; }\n  .temp { font-size: 64px; font-weight: 600; line-height: 1; }\n  .feels { font-size: 14px; opacity: .75; }\n  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; font-size: 15px; }\n  .grid div span { display: block; font-size: 11px; opacity: .6; text-transform: uppercase; letter-spacing: .05em; }\n  .foot { margin-top: auto; font-size: 11px; opacity: .55; }\n  .up { color: #3fb950; } .down { color: #f85149; }\n</style>\n</head>\n<body>\n  <div class=\"card\">\n    <div class=\"where\" id=\"where\">Loading…</div>\n    <div class=\"now\"><div class=\"temp\" id=\"temp\">--</div><div class=\"feels\" id=\"feels\"></div></div>\n    <div class=\"grid\">\n      <div><span>Wind</span><b id=\"wind\">--</b></div>\n      <div><span>Humidity</span><b id=\"hum\">--</b></div>\n      <div><span>Dew point</span><b id=\"dew\">--</b></div>\n      <div><span>Pressure</span><b id=\"pres\">--</b></div>\n    </div>\n    <div class=\"foot\" id=\"foot\"></div>\n  </div>\n  <script>\n    function series(data, variable) {\n      for (const f of data) {\n        const v = f.fields.find(x => x.name === 'variable');\n        if (v && Array.from(v.values)[0] === variable) {\n          const t = Array.from(f.fields.find(x => x.name === 'Time').values);\n          const y = Array.from(f.fields.find(x => x.name === 'Value').values);\n          const name = f.fields.find(x => x.name === 'station_name');\n          return { t, y, station: name ? Array.from(name.values)[0] : '' };\n        }\n      }\n      return null;\n    }\n    const last = s => (s && s.y.length ? s.y[s.y.length - 1] : null);\n    const fmt = (v, d) => (v === null || v === undefined ? '--' : v.toFixed(d));\n    function compass(deg) {\n      const pts = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];\n      return pts[Math.round(((deg % 360) / 22.5)) % 16];\n    }\n    // Pressure change over the last 3 hours, the forecaster's tendency.\n    function tendency(s) {\n      if (!s || s.y.length < 2) return '';\n      const tEnd = s.t[s.t.length - 1], yEnd = s.y[s.y.length - 1];\n      let i = s.t.length - 1;\n      while (i > 0 && tEnd - s.t[i] < 3 * 3600 * 1000) i--;\n      const d = yEnd - s.y[i];\n      if (Math.abs(d) < 0.5) return ' <span>steady</span>';\n      return d > 0 ? ' <b class=\"up\">▲ ' + d.toFixed(1) + '</b>' : ' <b class=\"down\">▼ ' + (-d).toFixed(1) + '</b>';\n    }\n    function onDivPanelDataUpdate(data) {\n      const temp = series(data, 'temperature'), dew = series(data, 'dewpoint'), hum = series(data, 'humidity');\n      const ws = series(data, 'wind_speed'), wg = series(data, 'wind_gust'), wd = series(data, 'wind_direction');\n      const p = series(data, 'mslp') || series(data, 'pressure');\n      const chill = series(data, 'wind_chill');\n      const any = temp || dew || ws || p;\n      document.getElementById('where').textContent = any ? any.station : 'No observations in this range';\n      document.getElementById('temp').textContent = fmt(last(temp), 0) + '°';\n      const c = last(chill);\n      document.getElementById('feels').textContent = c !== null && last(temp) !== null && c < last(temp) - 1 ? 'Wind chill ' + fmt(c, 0) + '°' : '';\n      let wind = last(ws) === null ? '--' : (last(ws) < 1 ? 'Calm' : (last(wd) !== null ? compass(last(wd)) + ' ' : '') + fmt(last(ws), 0) + ' km/h');\n      if (last(wg) !== null && wg.t[wg.t.length - 1] >= (ws ? ws.t[ws.t.length - 1] : 0) - 3600e3) wind += ', gusts ' + fmt(last(wg), 0);\n      document.getElementById('wind').textContent = wind;\n      document.getElementById('hum').textContent = fmt(last(hum), 0) + ' %';\n      document.getElementById('dew').textContent = fmt(last(dew), 0) + '°';\n      document.getElementById('pres').innerHTML = fmt(last(p), 1) + ' hPa' + tendency(p);\n      if (temp && temp.t.length) {\n        const at = new Date(temp.t[temp.t.length - 1]);\n        document.getElementById('foot').textContent = 'Observed ' + at.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });\n      }\n    }\n  </script>\n</body>\n</html>",
+                  "editContent": ""
+                }
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "temp": {
+        "kind": "Panel",
+        "spec": {
+          "id": 2,
+          "title": "Temperature and dew point",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "observations",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}",
+                          "variables": "temperature,dewpoint"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 8,
+                    "spanNulls": 3600000,
+                    "showPoints": "never"
+                  },
+                  "displayName": "${__series.name}",
+                  "unit": "celsius"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Dew point"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "fill": "dash",
+                          "dash": [
+                            8,
+                            6
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "wind": {
+        "kind": "Panel",
+        "spec": {
+          "id": 3,
+          "title": "Wind",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "observations",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}",
+                          "variables": "wind_speed,wind_gust"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 8,
+                    "spanNulls": 3600000,
+                    "showPoints": "never"
+                  },
+                  "displayName": "${__series.name}",
+                  "unit": "velocitykmh"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Wind gust"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.drawStyle",
+                        "value": "points"
+                      },
+                      {
+                        "id": "custom.pointSize",
+                        "value": 5
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "pressure": {
+        "kind": "Panel",
+        "spec": {
+          "id": 4,
+          "title": "Sea-level pressure",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "observations",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}",
+                          "variables": "mslp"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 8,
+                    "spanNulls": 3600000,
+                    "showPoints": "never"
+                  },
+                  "displayName": "${__series.name}",
+                  "unit": "pressurehpa"
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "humidity": {
+        "kind": "Panel",
+        "spec": {
+          "id": 5,
+          "title": "Relative humidity",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "observations",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}",
+                          "variables": "humidity"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 8,
+                    "spanNulls": 3600000,
+                    "showPoints": "never"
+                  },
+                  "displayName": "${__series.name}",
+                  "unit": "humidity"
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "visibility": {
+        "kind": "Panel",
+        "spec": {
+          "id": 6,
+          "title": "Visibility",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "observations",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}",
+                          "variables": "visibility"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 8,
+                    "spanNulls": 3600000,
+                    "showPoints": "never"
+                  },
+                  "displayName": "${__series.name}",
+                  "unit": "lengthkm"
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "precip": {
+        "kind": "Panel",
+        "spec": {
+          "id": 7,
+          "title": "Precipitation (hourly)",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "observations",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}",
+                          "variables": "precipitation"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 70,
+                    "spanNulls": 3600000,
+                    "showPoints": "never",
+                    "drawStyle": "bars"
+                  },
+                  "displayName": "${__series.name}",
+                  "unit": "lengthmm"
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "direction": {
+        "kind": "Panel",
+        "spec": {
+          "id": 8,
+          "title": "Wind direction",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "observations",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}",
+                          "variables": "wind_direction"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "lineWidth": 2,
+                    "fillOpacity": 8,
+                    "spanNulls": 3600000,
+                    "showPoints": "never",
+                    "drawStyle": "points",
+                    "pointSize": 4
+                  },
+                  "displayName": "${__series.name}",
+                  "unit": "degree",
+                  "min": 0,
+                  "max": 360
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "alert-map": {
+        "kind": "Panel",
+        "spec": {
+          "id": 9,
+          "title": "Alerts covering this location",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "alerts",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "geomap",
+            "version": "",
+            "spec": {
+              "options": {
+                "view": {
+                  "id": "coords",
+                  "lat": 50,
+                  "lon": -95,
+                  "zoom": 3,
+                  "allLayers": true
+                },
+                "controls": {
+                  "showZoom": true,
+                  "mouseWheelZoom": true,
+                  "showAttribution": true
+                },
+                "tooltip": {
+                  "mode": "details"
+                },
+                "basemap": {
+                  "type": "default",
+                  "name": "Basemap"
+                },
+                "layers": [
+                  {
+                    "type": "markers",
+                    "name": "Alerts",
+                    "tooltip": true,
+                    "location": {
+                      "mode": "coords",
+                      "latitude": "latitude",
+                      "longitude": "longitude"
+                    },
+                    "config": {
+                      "showLegend": false,
+                      "style": {
+                        "size": {
+                          "fixed": 10
+                        },
+                        "opacity": 0.9,
+                        "color": {
+                          "field": "type_rank",
+                          "fixed": "red"
+                        },
+                        "symbol": {
+                          "mode": "fixed",
+                          "fixed": "img/icons/marker/circle.svg"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "markers",
+                    "name": "NWS",
+                    "tooltip": true,
+                    "location": {
+                      "mode": "coords",
+                      "latitude": "latitude",
+                      "longitude": "longitude"
+                    },
+                    "config": {
+                      "showLegend": false,
+                      "style": {
+                        "size": {
+                          "fixed": 10
+                        },
+                        "opacity": 0.9,
+                        "color": {
+                          "field": "severity_rank",
+                          "fixed": "red"
+                        },
+                        "symbol": {
+                          "mode": "fixed",
+                          "fixed": "img/icons/marker/circle.svg"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "#8ab8ff",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 1
+                      },
+                      {
+                        "color": "orange",
+                        "value": 2
+                      },
+                      {
+                        "color": "red",
+                        "value": 3
+                      },
+                      {
+                        "color": "purple",
+                        "value": 4
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "alert-table": {
+        "kind": "Panel",
+        "spec": {
+          "id": 10,
+          "title": "Alerts covering this location",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "alerts",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "includeByName": {
+                        "alert": true,
+                        "event": true,
+                        "headline": true,
+                        "area": true,
+                        "expires": true,
+                        "text": true,
+                        "description": true,
+                        "instruction": true
+                      },
+                      "indexByName": {
+                        "alert": 0,
+                        "event": 1,
+                        "headline": 2,
+                        "area": 3,
+                        "expires": 4,
+                        "text": 5,
+                        "description": 6,
+                        "instruction": 7
+                      },
+                      "renameByName": {
+                        "alert": "Alert",
+                        "event": "Event",
+                        "headline": "Headline",
+                        "area": "Area",
+                        "expires": "Expires",
+                        "text": "Details",
+                        "description": "Details",
+                        "instruction": "What to do"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "showHeader": true,
+                "cellHeight": "md"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "expires"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "dateTimeFromNow"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "text"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "auto",
+                          "wrapText": true
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "description"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "auto",
+                          "wrapText": true
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "near-map": {
+        "kind": "Panel",
+        "spec": {
+          "id": 20,
+          "title": "Personal weather stations within 30 km",
+          "description": "Hobbyist stations of the Citizen Weather Observer Program, quality controlled by NOAA MADIS.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "nearby",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}",
+                          "radius_km": "30"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "geomap",
+            "version": "",
+            "spec": {
+              "options": {
+                "view": {
+                  "id": "fit",
+                  "lat": 0,
+                  "lon": 0,
+                  "zoom": 9,
+                  "allLayers": true
+                },
+                "controls": {
+                  "showZoom": true,
+                  "mouseWheelZoom": true,
+                  "showAttribution": true
+                },
+                "tooltip": {
+                  "mode": "details"
+                },
+                "basemap": {
+                  "type": "default",
+                  "name": "Basemap"
+                },
+                "layers": [
+                  {
+                    "type": "markers",
+                    "name": "CWOP",
+                    "tooltip": true,
+                    "location": {
+                      "mode": "coords",
+                      "latitude": "latitude",
+                      "longitude": "longitude"
+                    },
+                    "config": {
+                      "showLegend": false,
+                      "style": {
+                        "size": {
+                          "fixed": 6
+                        },
+                        "opacity": 0.9,
+                        "color": {
+                          "field": "temperature",
+                          "fixed": "red"
+                        },
+                        "symbol": {
+                          "mode": "fixed",
+                          "fixed": "img/icons/marker/circle.svg"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "celsius",
+                  "decimals": 1,
+                  "color": {
+                    "mode": "continuous-BlYlRd"
+                  },
+                  "min": -30,
+                  "max": 35,
+                  "links": [
+                    {
+                      "title": "Open ${__data.fields.station}",
+                      "url": "/d/weather-station/weather-desk-station?var-station=${__data.fields.source}:${__data.fields.station}&${__url_time_range}",
+                      "targetBlank": false
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "near-table": {
+        "kind": "Panel",
+        "spec": {
+          "id": 21,
+          "title": "Nearest first",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "openobservatory-openobservatory-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "open-observatory"
+                      },
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "nearby",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}",
+                          "radius_km": "30"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "includeByName": {
+                        "station": true,
+                        "temperature": true,
+                        "wind": true,
+                        "humidity": true,
+                        "time": true
+                      },
+                      "indexByName": {
+                        "station": 0,
+                        "temperature": 1,
+                        "wind": 2,
+                        "humidity": 3,
+                        "time": 4
+                      },
+                      "renameByName": {
+                        "station": "Station",
+                        "temperature": "Temp",
+                        "wind": "Wind",
+                        "humidity": "RH",
+                        "time": "Observed",
+                        "distance_km": "Away"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "showHeader": true,
+                "cellHeight": "sm",
+                "sortBy": [
+                  {
+                    "displayName": "Away",
+                    "desc": false
+                  }
+                ]
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "station"
+                    },
+                    "properties": [
+                      {
+                        "id": "links",
+                        "value": [
+                          {
+                            "title": "Open ${__data.fields.station}",
+                            "url": "/d/weather-station/weather-desk-station?var-station=${__data.fields.source}:${__data.fields.station}&${__url_time_range}",
+                            "targetBlank": false
+                          }
+                        ]
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 90
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "temperature"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "color-text"
+                        }
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "continuous-BlYlRd"
+                        }
+                      },
+                      {
+                        "id": "min",
+                        "value": -30
+                      },
+                      {
+                        "id": "max",
+                        "value": 35
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "humidity"
+                    },
+                    "properties": [
+                      {
+                        "id": "decimals",
+                        "value": 0
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "distance_km"
+                    },
+                    "properties": [
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "time"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "dateTimeFromNow"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "layout": {
+      "kind": "TabsLayout",
+      "spec": {
+        "tabs": [
+          {
+            "kind": "TabsLayoutTab",
+            "spec": {
+              "title": "Now",
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
+                        "height": 12,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "card"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 8,
+                        "y": 0,
+                        "width": 16,
+                        "height": 12,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "temp"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 12,
+                        "width": 12,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "wind"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 12,
+                        "width": 12,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "pressure"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "TabsLayoutTab",
+            "spec": {
+              "title": "Details",
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "humidity"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "visibility"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 10,
+                        "width": 12,
+                        "height": 11,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "precip"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 10,
+                        "width": 12,
+                        "height": 11,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "direction"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "TabsLayoutTab",
+            "spec": {
+              "title": "Alerts here",
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 9,
+                        "height": 21,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "alert-map"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 9,
+                        "y": 0,
+                        "width": 15,
+                        "height": 21,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "alert-table"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "TabsLayoutTab",
+            "spec": {
+              "title": "Nearby (CWOP)",
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 14,
+                        "height": 21,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "near-map"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 14,
+                        "y": 0,
+                        "width": 10,
+                        "height": 21,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "near-table"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
