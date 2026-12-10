@@ -46,7 +46,7 @@
 - [ ] **Step 1: Init git and commit the spec docs**
 
 ```bash
-cd /Users/stephanieclosson/src/open-observatory-datasource
+cd <repo>
 git init
 git add requirements.md docs/
 git commit -m "docs: add requirements and design spec
@@ -60,14 +60,14 @@ Run:
 ```bash
 cd /tmp && rm -rf oo-scaffold && mkdir oo-scaffold && cd oo-scaffold
 npx @grafana/create-plugin@latest -t backend --name openobservatory --id openobservatory --org openobservatory --no-compile
-cp -rn /tmp/oo-scaffold/openobservatory/. /Users/stephanieclosson/src/open-observatory-datasource/
+cp -rn /tmp/oo-scaffold/openobservatory/. <repo>/
 ```
 (`cp -n` keeps the existing `requirements.md`, `docs/`, and `README.md` if the scaffold's conflicts — ours wins; resolve the README conflict by keeping both: rename scaffold's to `README.scaffold.md`.)
 Remove `main.go`/`pkg/` stubs the scaffold created for the datasource later, or keep them — Task 11 rewrites. Ensure `plugin.json` has `"id": "openobservatory"` and `"backend": true`.
 
 - [ ] **Step 3: Verify the scaffold builds**
 
-Run: `cd /Users/stephanieclosson/src/open-observatory-datasource && go build ./... && npx --yes webpack --config webpack.config.ts --mode development 2>&1 | tail -5` (or `npm install && npm run build` if the scaffold wires it). Expected: exit 0. If the scaffold's default datasource stub doesn't compile with current SDK, fix the stub minimally (don't design anything yet).
+Run: `cd <repo> && go build ./... && npx --yes webpack --config webpack.config.ts --mode development 2>&1 | tail -5` (or `npm install && npm run build` if the scaffold wires it). Expected: exit 0. If the scaffold's default datasource stub doesn't compile with current SDK, fix the stub minimally (don't design anything yet).
 
 - [ ] **Step 4: Commit**
 
