@@ -1,136 +1,69 @@
-# Grafana data source plugin template
+# Open Observatory
 
-This template is a starting point for building a Data Source Plugin for Grafana.
+Public data in Grafana, without writing glue code. Open Observatory is a backend data source that turns public statistics, science and weather APIs into Grafana data frames, with a query editor for each source.
 
-## What are Grafana data source plugins?
+## Connectors
 
-Grafana supports a wide range of data sources, including Prometheus, MySQL, and even Datadog. There’s a good chance you can already visualize metrics from the systems you have set up. In some cases, though, you already have an in-house metrics solution that you’d like to add to your Grafana dashboards. Grafana Data Source Plugins enables integrating such solutions with Grafana.
+| Connector                       | What you get                                                                                             | Key needed                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **Google Data Commons**         | Browse the topic tree or search measures for any place, with place picker and per-child-place breakdowns | Free key from [apikeys.datacommons.org](https://apikeys.datacommons.org) |
+| **World Bank**                  | World Development Indicators by country or region                                                        | No                                                                       |
+| **NASA**                        | POWER daily climate and solar data for any point on Earth                                                | No                                                                       |
+| **Statistics Canada**           | Any StatCan table (Web Data Service)                                                                     | No                                                                       |
+| **Bank of Canada**              | Valet series: exchange rates, policy rate, bond yields                                                   | No                                                                       |
+| **USGS Earthquakes**            | Earthquake catalog with magnitude filters                                                                | No                                                                       |
+| **Weather: NWS**                | US station observations and active alerts                                                                | No                                                                       |
+| **Weather: Environment Canada** | Canadian station observations and public weather alerts (MSC GeoMet)                                     | No                                                                       |
+| **Weather: CWOP**               | Thousands of personal weather stations (Citizen Weather Observer Program via NOAA MADIS)                 | No                                                                       |
+| **Weather (any network)**       | One query by station id: `eccc:CYOW`, `nws:KSEA`, `cwop:AS437`                                           | No                                                                       |
+| **Open data catalogs (CKAN)**   | Datasets from government CKAN portals (open.canada.ca, data.gov and others)                              | No                                                                       |
+| **Generic JSON / CSV**          | Any JSON or CSV URL, described with a small form; "Fetch sample" shows what you will get                 | Optional, for specs that use `${apiKey}`                                 |
+
+Requests to private and loopback addresses are blocked, so the generic connector cannot be used to reach internal services. To allow them (for an API on your own network), set `OPENOBSERVATORY_ALLOW_PRIVATE_NETWORKS=true` in the Grafana server environment.
+
+## Requirements
+
+- Grafana 13.2 or later.
 
 ## Getting started
 
-### Backend
+1. Install the plugin and add a new **Open Observatory** data source.
+2. Optional: paste a Google Data Commons **Key** (not the Secret) if you want Data Commons queries. Everything else works without a key.
+3. Click **Save & test**.
+4. In a panel, pick a connector from the **Connector** list. Each connector has its own editor: search boxes for indicators, tables and stations; a place picker with a map for location-based sources.
 
-1. Update [Grafana plugin SDK for Go](https://grafana.com/developers/plugin-tools/key-concepts/backend-plugins/grafana-plugin-sdk-for-go) dependency to the latest minor version:
+### Provisioning
 
-   ```bash
-   go get -u github.com/grafana/grafana-plugin-sdk-go
-   go mod tidy
-   ```
+```yaml
+apiVersion: 1
+datasources:
+  - name: Open Observatory
+    type: openobservatory-openobservatory-datasource
+    access: proxy
+    secureJsonData:
+      dataCommonsApiKey: ${DATACOMMONS_API_KEY}
+```
 
-2. Build plugin backend binaries for Linux, Windows and Darwin:
+### Example dashboards
 
-   ```bash
-   mage -v
-   ```
+The [`dashboards/`](https://github.com/srclosson/open-observatory-datasource/tree/main/dashboards) folder has a Weather Desk overview and a Weather Station view (Grafana dashboard v2 JSON).
 
-3. List all available Mage targets for additional commands:
+## Data sources and licences
 
-   ```bash
-   mage -l
-   ```
+Data comes from the public APIs above and stays under each provider's terms, for example Open Government Licence – Canada (Statistics Canada, Environment Canada, Bank of Canada), CC BY 4.0 (World Bank, Data Commons), and public domain (NASA, USGS, NWS). Cite the source when you publish charts.
 
-### Frontend
+## Contributing and issues
 
-1. Install dependencies
+Report bugs and request connectors at [GitHub issues](https://github.com/srclosson/open-observatory-datasource/issues).
 
-   ```bash
-   npm install
-   ```
+## Development
 
-2. Build plugin in development mode and run in watch mode
-
-   ```bash
-   npm run dev
-   ```
-
-3. Build plugin in production mode
-
-   ```bash
-   npm run build
-   ```
-
-4. Run the tests (using Jest)
-
-   ```bash
-   # Runs the tests and watches for changes, requires git init first
-   npm run test
-
-   # Exits after running all the tests
-   npm run test:ci
-   ```
-
-5. Spin up a Grafana instance and run the plugin inside it (using Docker)
-
-   ```bash
-   npm run server
-   ```
-
-6. Run the E2E tests (using Playwright)
-
-   ```bash
-   # Spins up a Grafana instance first that we tests against
-   npm run server
-
-   # If you wish to start a certain Grafana version. If not specified will use latest by default
-   GRAFANA_VERSION=11.3.0 npm run server
-
-   # Starts the tests
-   npm run e2e
-   ```
-
-7. Run the linter
-
-   ```bash
-   npm run lint
-
-   # or
-
-   npm run lint:fix
-   ```
-
-# Distributing your plugin
-
-When distributing a Grafana plugin either within the community or privately the plugin must be signed so the Grafana application can verify its authenticity. This can be done with the `@grafana/sign-plugin` package.
-
-_Note: It's not necessary to sign a plugin during development. The docker development environment that is scaffolded with `@grafana/create-plugin` caters for running the plugin without a signature._
-
-## Initial steps
-
-Before signing a plugin please read the Grafana [plugin publishing and signing criteria](https://grafana.com/legal/plugins/#plugin-publishing-and-signing-criteria) documentation carefully.
-
-`@grafana/create-plugin` has added the necessary commands and workflows to make signing and distributing a plugin via the grafana plugins catalog as straightforward as possible.
-
-Before signing a plugin for the first time please consult the Grafana [plugin signature levels](https://grafana.com/legal/plugins/#what-are-the-different-classifications-of-plugins) documentation to understand the differences between the types of signature level.
-
-1. Create a [Grafana Cloud account](https://grafana.com/signup).
-2. Make sure that the first part of the plugin ID matches the slug of your Grafana Cloud account.
-   - _You can find the plugin ID in the `plugin.json` file inside your plugin directory. For example, if your account slug is `acmecorp`, you need to prefix the plugin ID with `acmecorp-`._
-3. Create a Grafana Cloud API key with the `PluginPublisher` role.
-4. Keep a record of this API key as it will be required for signing a plugin
-
-## Signing a plugin
-
-### Using Github actions release workflow
-
-If the plugin is using the github actions supplied with `@grafana/create-plugin` signing a plugin is included out of the box. The [release workflow](./.github/workflows/release.yml) can prepare everything to make submitting your plugin to Grafana as easy as possible. Before being able to sign the plugin however a secret needs adding to the Github repository.
-
-1. Please navigate to "settings > secrets > actions" within your repo to create secrets.
-2. Click "New repository secret"
-3. Name the secret "GRAFANA_API_KEY"
-4. Paste your Grafana Cloud API key in the Secret field
-5. Click "Add secret"
-
-#### Push a version tag
-
-To trigger the workflow we need to push a version tag to github. This can be achieved with the following steps:
-
-1. Run `npm version <major|minor|patch>`
-2. Run `git push origin main --follow-tags`
-
-## Learn more
-
-Below you can find source code for existing app plugins and other related documentation.
-
-- [Basic data source plugin example](https://github.com/grafana/grafana-plugin-examples/tree/master/examples/datasource-basic#readme)
-- [`plugin.json` documentation](https://grafana.com/developers/plugin-tools/reference/plugin-json)
-- [How to sign a plugin?](https://grafana.com/developers/plugin-tools/publish-a-plugin/sign-a-plugin)
+```bash
+npm install
+npm run build        # frontend, webpack via .config/
+mage -v buildAll     # backend binaries
+npm run test:ci      # frontend tests
+go test ./pkg/...    # backend tests
+npm run server       # Grafana in Docker with the plugin loaded
+npm run e2e          # Playwright end-to-end tests
+```
