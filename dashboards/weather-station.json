@@ -87,7 +87,7 @@
           "name": "station",
           "label": "Station",
           "description": "Pick a station, or type network:id (eccc:CYQM, nws:KBTV, cwop:AS437)",
-          "query": "Ottawa, ON : eccc:CYOW,Toronto, ON : eccc:CYYZ,Montréal, QC : eccc:CYUL,Québec City, QC : eccc:CYQB,Halifax, NS : eccc:CYHZ,St. John's, NL : eccc:CYYT,Winnipeg, MB : eccc:CYWG,Regina, SK : eccc:CYQR,Saskatoon, SK : eccc:CYXE,Calgary, AB : eccc:CYYC,Edmonton, AB : eccc:CYEG,Vancouver, BC : eccc:CYVR,Victoria, BC : eccc:CYYJ,Whitehorse, YT : eccc:CYXY,Yellowknife, NT : eccc:CYZF,Iqaluit, NU : eccc:CYFB,New York, NY : nws:KNYC,Boston, MA : nws:KBOS,Washington, DC : nws:KDCA,Atlanta, GA : nws:KATL,Miami, FL : nws:KMIA,Chicago, IL : nws:KORD,Minneapolis, MN : nws:KMSP,Dallas–Fort Worth, TX : nws:KDFW,New Orleans, LA : nws:KMSY,Denver, CO : nws:KDEN,Phoenix, AZ : nws:KPHX,Salt Lake City, UT : nws:KSLC,Los Angeles, CA : nws:KLAX,Seattle, WA : nws:KSEA,Buffalo, NY : nws:KBUF,Anchorage, AK : nws:PANC",
+          "query": "Ottawa\\, ON : eccc:CYOW,Toronto\\, ON : eccc:CYYZ,Montréal\\, QC : eccc:CYUL,Québec City\\, QC : eccc:CYQB,Halifax\\, NS : eccc:CYHZ,St. John's\\, NL : eccc:CYYT,Winnipeg\\, MB : eccc:CYWG,Regina\\, SK : eccc:CYQR,Saskatoon\\, SK : eccc:CYXE,Calgary\\, AB : eccc:CYYC,Edmonton\\, AB : eccc:CYEG,Vancouver\\, BC : eccc:CYVR,Victoria\\, BC : eccc:CYYJ,Whitehorse\\, YT : eccc:CYXY,Yellowknife\\, NT : eccc:CYZF,Iqaluit\\, NU : eccc:CYFB,New York\\, NY : nws:KNYC,Boston\\, MA : nws:KBOS,Washington\\, DC : nws:KDCA,Atlanta\\, GA : nws:KATL,Miami\\, FL : nws:KMIA,Chicago\\, IL : nws:KORD,Minneapolis\\, MN : nws:KMSP,Dallas–Fort Worth\\, TX : nws:KDFW,New Orleans\\, LA : nws:KMSY,Denver\\, CO : nws:KDEN,Phoenix\\, AZ : nws:KPHX,Salt Lake City\\, UT : nws:KSLC,Los Angeles\\, CA : nws:KLAX,Seattle\\, WA : nws:KSEA,Buffalo\\, NY : nws:KBUF,Anchorage\\, AK : nws:PANC",
           "current": {
             "text": "Ottawa, ON",
             "value": "eccc:CYOW"
@@ -291,12 +291,12 @@
       }
     ],
     "elements": {
-      "card": {
+      "now": {
         "kind": "Panel",
         "spec": {
           "id": 1,
-          "title": "Now",
-          "description": "",
+          "title": "Now · ${station:text}",
+          "description": "Latest temperature in the time range; the sparkline shows its trend.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -311,9 +311,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -321,7 +318,7 @@
                           "station": "${station}",
                           "lat": "${lat}",
                           "lon": "${lon}",
-                          "variables": "temperature,dewpoint,humidity,wind_speed,wind_gust,wind_direction,mslp,pressure,wind_chill"
+                          "variables": "temperature"
                         }
                       }
                     }
@@ -334,18 +331,376 @@
           },
           "vizConfig": {
             "kind": "VizConfig",
-            "group": "stephanieclosson-div-panel",
+            "group": "stat",
             "version": "",
             "spec": {
               "options": {
-                "editor": {
-                  "content": "<html>\n<head>\n<style>\n  body { margin: 0; font-family: inherit; }\n  .card { padding: 12px 16px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }\n  .where { font-size: 13px; opacity: .7; letter-spacing: .04em; text-transform: uppercase; }\n  .now { display: flex; align-items: baseline; gap: 14px; }\n  .temp { font-size: 64px; font-weight: 600; line-height: 1; }\n  .feels { font-size: 14px; opacity: .75; }\n  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; font-size: 15px; }\n  .grid div span { display: block; font-size: 11px; opacity: .6; text-transform: uppercase; letter-spacing: .05em; }\n  .foot { margin-top: auto; font-size: 11px; opacity: .55; }\n  .up { color: #3fb950; } .down { color: #f85149; }\n</style>\n</head>\n<body>\n  <div class=\"card\">\n    <div class=\"where\" id=\"where\">Loading…</div>\n    <div class=\"now\"><div class=\"temp\" id=\"temp\">--</div><div class=\"feels\" id=\"feels\"></div></div>\n    <div class=\"grid\">\n      <div><span>Wind</span><b id=\"wind\">--</b></div>\n      <div><span>Humidity</span><b id=\"hum\">--</b></div>\n      <div><span>Dew point</span><b id=\"dew\">--</b></div>\n      <div><span>Pressure</span><b id=\"pres\">--</b></div>\n    </div>\n    <div class=\"foot\" id=\"foot\"></div>\n  </div>\n  <script>\n    function series(data, variable) {\n      for (const f of data) {\n        const v = f.fields.find(x => x.name === 'variable');\n        if (v && Array.from(v.values)[0] === variable) {\n          const t = Array.from(f.fields.find(x => x.name === 'Time').values);\n          const y = Array.from(f.fields.find(x => x.name === 'Value').values);\n          const name = f.fields.find(x => x.name === 'station_name');\n          return { t, y, station: name ? Array.from(name.values)[0] : '' };\n        }\n      }\n      return null;\n    }\n    const last = s => (s && s.y.length ? s.y[s.y.length - 1] : null);\n    const fmt = (v, d) => (v === null || v === undefined ? '--' : v.toFixed(d));\n    function compass(deg) {\n      const pts = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];\n      return pts[Math.round(((deg % 360) / 22.5)) % 16];\n    }\n    // Pressure change over the last 3 hours, the forecaster's tendency.\n    function tendency(s) {\n      if (!s || s.y.length < 2) return '';\n      const tEnd = s.t[s.t.length - 1], yEnd = s.y[s.y.length - 1];\n      let i = s.t.length - 1;\n      while (i > 0 && tEnd - s.t[i] < 3 * 3600 * 1000) i--;\n      const d = yEnd - s.y[i];\n      if (Math.abs(d) < 0.5) return ' <span>steady</span>';\n      return d > 0 ? ' <b class=\"up\">▲ ' + d.toFixed(1) + '</b>' : ' <b class=\"down\">▼ ' + (-d).toFixed(1) + '</b>';\n    }\n    function onDivPanelDataUpdate(data) {\n      const temp = series(data, 'temperature'), dew = series(data, 'dewpoint'), hum = series(data, 'humidity');\n      const ws = series(data, 'wind_speed'), wg = series(data, 'wind_gust'), wd = series(data, 'wind_direction');\n      const p = series(data, 'mslp') || series(data, 'pressure');\n      const chill = series(data, 'wind_chill');\n      const any = temp || dew || ws || p;\n      document.getElementById('where').textContent = any ? any.station : 'No observations in this range';\n      document.getElementById('temp').textContent = fmt(last(temp), 0) + '°';\n      const c = last(chill);\n      document.getElementById('feels').textContent = c !== null && last(temp) !== null && c < last(temp) - 1 ? 'Wind chill ' + fmt(c, 0) + '°' : '';\n      let wind = last(ws) === null ? '--' : (last(ws) < 1 ? 'Calm' : (last(wd) !== null ? compass(last(wd)) + ' ' : '') + fmt(last(ws), 0) + ' km/h');\n      if (last(wg) !== null && wg.t[wg.t.length - 1] >= (ws ? ws.t[ws.t.length - 1] : 0) - 3600e3) wind += ', gusts ' + fmt(last(wg), 0);\n      document.getElementById('wind').textContent = wind;\n      document.getElementById('hum').textContent = fmt(last(hum), 0) + ' %';\n      document.getElementById('dew').textContent = fmt(last(dew), 0) + '°';\n      document.getElementById('pres').innerHTML = fmt(last(p), 1) + ' hPa' + tendency(p);\n      if (temp && temp.t.length) {\n        const at = new Date(temp.t[temp.t.length - 1]);\n        document.getElementById('foot').textContent = 'Observed ' + at.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });\n      }\n    }\n  </script>\n</body>\n</html>",
-                  "editContent": ""
-                }
+                "reduceOptions": {
+                  "values": false,
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": ""
+                },
+                "orientation": "auto",
+                "textMode": "value",
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false
               },
               "fieldConfig": {
-                "defaults": {},
+                "defaults": {
+                  "unit": "celsius",
+                  "decimals": 0,
+                  "color": {
+                    "mode": "continuous-BlYlRd"
+                  },
+                  "min": -30,
+                  "max": 35,
+                  "displayName": "${__series.name}"
+                },
                 "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "conditions": {
+        "kind": "Panel",
+        "spec": {
+          "id": 11,
+          "title": "Conditions",
+          "description": "Latest values; the sparklines show the trend over the time range (pressure tendency, gusts).",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "stephclosson-openobservatory-datasource",
+                      "version": "v0",
+                      "spec": {
+                        "connectorId": "weather",
+                        "params": {
+                          "dataset": "observations",
+                          "station": "${station}",
+                          "lat": "${lat}",
+                          "lon": "${lon}",
+                          "variables": "wind_speed,wind_gust,wind_direction,humidity,dewpoint,mslp"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "reduceOptions": {
+                  "values": false,
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": ""
+                },
+                "orientation": "auto",
+                "textMode": "value_and_name",
+                "colorMode": "none",
+                "graphMode": "area",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "displayName": "${__series.name}",
+                  "decimals": 0,
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "#8ab8ff"
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Wind speed"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "velocitykmh"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Wind gust"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "velocitykmh"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Wind direction"
+                    },
+                    "properties": [
+                      {
+                        "id": "mappings",
+                        "value": [
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 0,
+                              "to": 11.25,
+                              "result": {
+                                "text": "N",
+                                "index": 0
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 11.25,
+                              "to": 33.75,
+                              "result": {
+                                "text": "NNE",
+                                "index": 1
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 33.75,
+                              "to": 56.25,
+                              "result": {
+                                "text": "NE",
+                                "index": 2
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 56.25,
+                              "to": 78.75,
+                              "result": {
+                                "text": "ENE",
+                                "index": 3
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 78.75,
+                              "to": 101.25,
+                              "result": {
+                                "text": "E",
+                                "index": 4
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 101.25,
+                              "to": 123.75,
+                              "result": {
+                                "text": "ESE",
+                                "index": 5
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 123.75,
+                              "to": 146.25,
+                              "result": {
+                                "text": "SE",
+                                "index": 6
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 146.25,
+                              "to": 168.75,
+                              "result": {
+                                "text": "SSE",
+                                "index": 7
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 168.75,
+                              "to": 191.25,
+                              "result": {
+                                "text": "S",
+                                "index": 8
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 191.25,
+                              "to": 213.75,
+                              "result": {
+                                "text": "SSW",
+                                "index": 9
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 213.75,
+                              "to": 236.25,
+                              "result": {
+                                "text": "SW",
+                                "index": 10
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 236.25,
+                              "to": 258.75,
+                              "result": {
+                                "text": "WSW",
+                                "index": 11
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 258.75,
+                              "to": 281.25,
+                              "result": {
+                                "text": "W",
+                                "index": 12
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 281.25,
+                              "to": 303.75,
+                              "result": {
+                                "text": "WNW",
+                                "index": 13
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 303.75,
+                              "to": 326.25,
+                              "result": {
+                                "text": "NW",
+                                "index": 14
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 326.25,
+                              "to": 348.75,
+                              "result": {
+                                "text": "NNW",
+                                "index": 15
+                              }
+                            }
+                          },
+                          {
+                            "type": "range",
+                            "options": {
+                              "from": 348.75,
+                              "to": 360,
+                              "result": {
+                                "text": "N",
+                                "index": 16
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Relative humidity"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "humidity"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Dew point"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "celsius"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Sea-level pressure"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "pressurehpa"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      }
+                    ]
+                  }
+                ]
               }
             }
           }
@@ -371,9 +726,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -462,9 +814,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -551,9 +900,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -623,9 +969,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -695,9 +1038,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -767,9 +1107,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -840,9 +1177,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -916,9 +1250,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -1075,9 +1406,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -1214,9 +1542,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -1333,9 +1658,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -1518,10 +1840,23 @@
                         "x": 0,
                         "y": 0,
                         "width": 8,
-                        "height": 12,
+                        "height": 5,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "card"
+                          "name": "now"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 5,
+                        "width": 8,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "conditions"
                         }
                       }
                     },

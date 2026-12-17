@@ -10,16 +10,17 @@ Every tab fits a 1080p screen (<= 21 grid rows). Overview items link to the
 station view with its variables set, so the station is picked by clicking a
 map point or table row rather than a dropdown.
 
+Only built-in Grafana panels are used, so the dashboards work wherever the
+plugin is installed.
+
 Usage: python3 dashboards/build_weather_desk.py   (writes the two JSON files
-next to this script; card.html is the div panel's current-conditions card)
+next to this script)
 """
 import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-DS = {"name": "open-observatory"}
 GROUP = "stephclosson-openobservatory-datasource"
-CARD = (HERE / "card.html").read_text()
 
 # The station catalog: the overview map/table and the station view's dropdown.
 # Values are network:station for the weather router connector.
@@ -54,7 +55,9 @@ LEVELS = {"mode": "absolute", "steps": [
 
 def query(connector, params, ref="A"):
     return {"kind": "PanelQuery", "spec": {"refId": ref, "hidden": False, "query": {
-        "kind": "DataQuery", "group": GROUP, "version": "v0", "datasource": DS,
+        # No datasource ref: Grafana uses the first datasource of this type,
+        # so the dashboards work whatever the datasource is named.
+        "kind": "DataQuery", "group": GROUP, "version": "v0",
         "spec": {"connectorId": connector, "params": params}}}}
 
 
@@ -239,10 +242,33 @@ def station():
         return panel(pid, title, "timeseries", [obs(variables)], options=ts_opts, defaults={**line, "unit": unit}, overrides=overrides)
 
     alerts = [query("weather", {"dataset": "alerts", "station": "${station}", "lat": "${lat}", "lon": "${lon}"})]
+    def stat(text_mode, color_mode):
+        return {"reduceOptions": {"values": False, "calcs": ["lastNotNull"], "fields": ""},
+                "orientation": "auto", "textMode": text_mode, "colorMode": color_mode, "graphMode": "area",
+                "justifyMode": "auto", "wideLayout": True, "showPercentChange": False}
+
+    # Series names come from the plugin's shared variable table (NWS, ECCC, CWOP alike).
+    pts = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
+    compass = [{"type": "range", "options": {"from": max(0, i * 22.5 - 11.25), "to": i * 22.5 + 11.25,
+                                             "result": {"text": pt, "index": i}}} for i, pt in enumerate(pts)]
+    compass.append({"type": "range", "options": {"from": 348.75, "to": 360, "result": {"text": "N", "index": 16}}})
     e = {
-        "card": panel(1, "Now", "stephanieclosson-div-panel",
-                      [obs("temperature,dewpoint,humidity,wind_speed,wind_gust,wind_direction,mslp,pressure,wind_chill")],
-                      options={"editor": {"content": CARD, "editContent": ""}}),
+        "now": panel(1, "Now · ${station:text}", "stat", [obs("temperature")],
+                     options=stat("value", "value"),
+                     defaults={"unit": "celsius", "decimals": 0, "color": {**TEMP_SCHEME}, "min": -30, "max": 35,
+                               "displayName": "${__series.name}"},
+                     description="Latest temperature in the time range; the sparkline shows its trend."),
+        "conditions": panel(11, "Conditions", "stat", [obs("wind_speed,wind_gust,wind_direction,humidity,dewpoint,mslp")],
+                            options=stat("value_and_name", "none"),
+                            defaults={"displayName": "${__series.name}", "decimals": 0,
+                                      "color": {"mode": "fixed", "fixedColor": "#8ab8ff"}},
+                            overrides=[by_name("Wind speed", ("unit", "velocitykmh")),
+                                       by_name("Wind gust", ("unit", "velocitykmh")),
+                                       by_name("Wind direction", ("mappings", compass)),
+                                       by_name("Relative humidity", ("unit", "humidity")),
+                                       by_name("Dew point", ("unit", "celsius")),
+                                       by_name("Sea-level pressure", ("unit", "pressurehpa"), ("decimals", 1))],
+                            description="Latest values; the sparklines show the trend over the time range (pressure tendency, gusts)."),
         "temp": ts(2, "Temperature and dew point", "temperature,dewpoint", "celsius",
                    [{"matcher": {"id": "byName", "options": "Dew point"},
                      "properties": [{"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [8, 6]}}]}]),
@@ -281,7 +307,8 @@ def station():
         {"kind": "CustomVariable", "spec": {
             "name": "station", "label": "Station",
             "description": "Pick a station, or type network:id (eccc:CYQM, nws:KBTV, cwop:AS437)",
-            "query": ",".join(f"{t} : {v}" for v, t in STATIONS),
+            # Commas separate options, so escape the ones in place names ("Ottawa, ON").
+            "query": ",".join(f"{t.replace(',', chr(92) + ',')} : {v}" for v, t in STATIONS),
             "current": {"text": STATIONS[0][1], "value": STATIONS[0][0]},
             "options": [{"selected": i == 0, "text": t, "value": v} for i, (v, t) in enumerate(STATIONS)],
             "multi": False, "includeAll": False, "hide": "dontHide", "skipUrlSync": False, "allowCustomValue": True}},
@@ -291,7 +318,7 @@ def station():
                                           "hide": "hideVariable", "skipUrlSync": False}},
     ]
     layout = tabs(
-        ("Now", [item("card", 0, 0, 8, 12), item("temp", 8, 0, 16, 12), item("wind", 0, 12, 12, 9), item("pressure", 12, 12, 12, 9)]),
+        ("Now", [item("now", 0, 0, 8, 5), item("conditions", 0, 5, 8, 7), item("temp", 8, 0, 16, 12), item("wind", 0, 12, 12, 9), item("pressure", 12, 12, 12, 9)]),
         ("Details", [item("humidity", 0, 0, 12, 10), item("visibility", 12, 0, 12, 10),
                      item("precip", 0, 10, 12, 11), item("direction", 12, 10, 12, 11)]),
         ("Alerts here", [item("alert-map", 0, 0, 9, 21), item("alert-table", 9, 0, 15, 21)]),

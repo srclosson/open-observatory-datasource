@@ -90,9 +90,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -225,9 +222,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "weather",
                         "params": {
@@ -424,9 +418,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "eccc",
                         "params": {
@@ -562,9 +553,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "eccc",
                         "params": {
@@ -754,9 +742,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "nws",
                         "params": {
@@ -891,9 +876,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "nws",
                         "params": {
@@ -1079,9 +1061,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "cwop",
                         "params": {
@@ -1195,9 +1174,6 @@
                       "kind": "DataQuery",
                       "group": "stephclosson-openobservatory-datasource",
                       "version": "v0",
-                      "datasource": {
-                        "name": "open-observatory"
-                      },
                       "spec": {
                         "connectorId": "cwop",
                         "params": {
