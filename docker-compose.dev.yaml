@@ -6,8 +6,8 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      # Mount the datasource provisioning so it hot-reloads without a rebuild.
-      - ./provisioning/datasources/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      # Datasource and example dashboards, read from the repo without a rebuild.
+      - ./provisioning:/etc/grafana/provisioning:ro
     environment:
       # Allow loading the (unsigned) local plugin.
       GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: stephclosson-openobservatory-datasource

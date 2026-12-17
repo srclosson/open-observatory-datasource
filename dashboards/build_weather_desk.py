@@ -14,12 +14,13 @@ Only built-in Grafana panels are used, so the dashboards work wherever the
 plugin is installed.
 
 Usage: python3 dashboards/build_weather_desk.py   (writes the two JSON files
-next to this script)
+to provisioning/dashboards/, which Grafana loads at startup)
 """
 import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+OUT = HERE.parent / "provisioning" / "dashboards"
 GROUP = "stephclosson-openobservatory-datasource"
 
 # The station catalog: the overview map/table and the station view's dropdown.
@@ -332,6 +333,6 @@ def station():
 
 if __name__ == "__main__":
     for d in (overview(), station()):
-        path = HERE / f"{d['metadata']['name']}.json"
+        path = OUT / f"{d['metadata']['name']}.json"
         path.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
         print(path.name, len(d["spec"]["elements"]), "panels,", [t["spec"]["title"] for t in d["spec"]["layout"]["spec"]["tabs"]])

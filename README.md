@@ -46,7 +46,7 @@ datasources:
 
 ### Example dashboards
 
-The [`dashboards/`](https://github.com/srclosson/open-observatory-datasource/tree/main/dashboards) folder has a Weather Desk overview and a Weather Station view (Grafana dashboard v2 JSON).
+The [`provisioning/dashboards/`](https://github.com/srclosson/open-observatory-datasource/tree/main/provisioning/dashboards) folder has a Weather Desk overview and a Weather Station view (Grafana dashboard v2 JSON). `docker compose up` loads them into an **Open Observatory** folder, next to a provisioned datasource.
 
 ## Data sources and licences
 
