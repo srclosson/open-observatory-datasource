@@ -8,8 +8,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors"
-	"github.com/openobservatory/openobservatory/pkg/frames"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors"
+	"github.com/srclosson/open-observatory-datasource/pkg/frames"
 )
 
 func metaCustom(f *data.Frame) map[string]any {

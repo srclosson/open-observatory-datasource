@@ -79,5 +79,13 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
-  "packageManager": "npm@11.17.0"
+  "packageManager": "npm@11.17.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/srclosson/open-observatory-datasource.git"
+  },
+  "homepage": "https://github.com/srclosson/open-observatory-datasource#readme",
+  "bugs": {
+    "url": "https://github.com/srclosson/open-observatory-datasource/issues"
+  }
 }

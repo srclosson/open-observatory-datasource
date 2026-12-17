@@ -5,7 +5,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend/datasource"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
-	"github.com/openobservatory/openobservatory/pkg/plugin"
+	"github.com/srclosson/open-observatory-datasource/pkg/plugin"
 )
 
 func main() {

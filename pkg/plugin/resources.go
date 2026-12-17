@@ -12,10 +12,10 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors"
-	"github.com/openobservatory/openobservatory/pkg/connectors/datacommons"
-	"github.com/openobservatory/openobservatory/pkg/connectors/declarative"
-	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/datacommons"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/declarative"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/generic"
 )
 
 // sampleRequest is the body of POST resources/generic/sample.

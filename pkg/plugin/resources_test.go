@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/generic"
 )
 
 func callResource(t *testing.T, d *Datasource, method, path, body string) (int, map[string]any) {

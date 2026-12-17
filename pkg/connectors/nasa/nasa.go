@@ -22,9 +22,9 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors"
-	"github.com/openobservatory/openobservatory/pkg/frames"
-	"github.com/openobservatory/openobservatory/pkg/memo"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors"
+	"github.com/srclosson/open-observatory-datasource/pkg/frames"
+	"github.com/srclosson/open-observatory-datasource/pkg/memo"
 )
 
 // ID is the registry id of the NASA connector.

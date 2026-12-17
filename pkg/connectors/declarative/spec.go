@@ -11,7 +11,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors"
 )
 
 // Spec is a declarative connector definition loaded from YAML.

@@ -20,9 +20,9 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 	"gopkg.in/yaml.v3"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors"
-	"github.com/openobservatory/openobservatory/pkg/connectors/declarative"
-	"github.com/openobservatory/openobservatory/pkg/netguard"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/declarative"
+	"github.com/srclosson/open-observatory-datasource/pkg/netguard"
 )
 
 // ID is the registry id of the built-in generic connector.

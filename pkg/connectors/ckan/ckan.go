@@ -17,9 +17,9 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors"
-	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
-	"github.com/openobservatory/openobservatory/pkg/netguard"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/generic"
+	"github.com/srclosson/open-observatory-datasource/pkg/netguard"
 )
 
 // ID is the registry id of the CKAN catalog connector.

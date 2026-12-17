@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors"
 )
 
 // Two places; California has two sources (the second must be ignored), with

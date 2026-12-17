@@ -46,3 +46,7 @@ ci/
 .idea
 
 .eslintcache
+
+# validate-plugin skill: npm cache and packaged plugin archives
+.cache/
+/*.zip

@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors"
-	"github.com/openobservatory/openobservatory/pkg/connectors/declarative"
-	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/declarative"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/generic"
 )
 
 func jsonServer(t *testing.T, body string, gotPath *string) *httptest.Server {

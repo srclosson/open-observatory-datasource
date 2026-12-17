@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/openobservatory/openobservatory/pkg/memo"
+	"github.com/srclosson/open-observatory-datasource/pkg/memo"
 )
 
 // DefaultSiteURL is the datacommons.org website. Its backend serves the

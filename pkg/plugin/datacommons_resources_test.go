@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors/datacommons"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/datacommons"
 )
 
 func getResource(t *testing.T, d *Datasource, pathAndQuery string) (int, []byte) {

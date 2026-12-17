@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/data"
-	"github.com/openobservatory/openobservatory/pkg/connectors"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors"
 )
 
 // Expand substitutes ${name} from params and macros $__from[:fmt], $__to[:fmt],

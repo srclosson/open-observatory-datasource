@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors/declarative"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/declarative"
 )
 
 func fixture() interface{} {

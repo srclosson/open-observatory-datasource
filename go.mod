@@ -1,4 +1,4 @@
-module github.com/openobservatory/openobservatory
+module github.com/srclosson/open-observatory-datasource
 
 go 1.26.5
 

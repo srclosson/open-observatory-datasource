@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors/declarative"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/declarative"
 	"github.com/stretchr/testify/require"
 )
 

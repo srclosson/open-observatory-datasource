@@ -9,15 +9,15 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors"
-	"github.com/openobservatory/openobservatory/pkg/connectors/boc"
-	"github.com/openobservatory/openobservatory/pkg/connectors/ckan"
-	"github.com/openobservatory/openobservatory/pkg/connectors/datacommons"
-	"github.com/openobservatory/openobservatory/pkg/connectors/eccc"
-	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
-	"github.com/openobservatory/openobservatory/pkg/connectors/statcan"
-	"github.com/openobservatory/openobservatory/pkg/connectors/worldbank"
-	"github.com/openobservatory/openobservatory/pkg/geocode"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/boc"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/ckan"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/datacommons"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/eccc"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/generic"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/statcan"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/worldbank"
+	"github.com/srclosson/open-observatory-datasource/pkg/geocode"
 )
 
 var (

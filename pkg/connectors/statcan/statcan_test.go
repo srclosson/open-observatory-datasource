@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors"
 )
 
 const metaJSON = `[{"status":"SUCCESS","object":{"productId":"14100287","cubeTitleEn":"Labour force characteristics","cubeStartDate":"1976-01-01","cubeEndDate":"2026-10-01","frequencyCode":6,

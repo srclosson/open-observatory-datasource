@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/openobservatory/openobservatory/pkg/connectors/generic"
+	"github.com/srclosson/open-observatory-datasource/pkg/connectors/generic"
 )
 
 func TestSearchKeepsReadableEnglishFiles(t *testing.T) {
