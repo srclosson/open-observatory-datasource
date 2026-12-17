@@ -430,6 +430,7 @@
                 "defaults": {
                   "displayName": "${__series.name}",
                   "decimals": 0,
+                  "fieldMinMax": true,
                   "color": {
                     "mode": "fixed",
                     "fixedColor": "#8ab8ff"

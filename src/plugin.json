@@ -43,7 +43,20 @@
         "url": "https://github.com/srclosson/open-observatory-datasource/blob/main/LICENSE"
       }
     ],
-    "screenshots": [],
+    "screenshots": [
+      {
+        "name": "Weather Desk: current conditions across North America",
+        "path": "img/screenshot-weather-desk.png"
+      },
+      {
+        "name": "Station view: latest conditions and 48-hour trends",
+        "path": "img/screenshot-weather-station.png"
+      },
+      {
+        "name": "Query editor: World Bank population indicator",
+        "path": "img/screenshot-query-editor-world-bank.png"
+      }
+    ],
     "version": "%VERSION%",
     "updated": "%TODAY%"
   },

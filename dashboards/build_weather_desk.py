@@ -261,7 +261,8 @@ def station():
                      description="Latest temperature in the time range; the sparkline shows its trend."),
         "conditions": panel(11, "Conditions", "stat", [obs("wind_speed,wind_gust,wind_direction,humidity,dewpoint,mslp")],
                             options=stat("value_and_name", "none"),
-                            defaults={"displayName": "${__series.name}", "decimals": 0,
+                            # fieldMinMax: each sparkline gets its own scale (pressure ~1000 would flatten the rest).
+                            defaults={"displayName": "${__series.name}", "decimals": 0, "fieldMinMax": True,
                                       "color": {"mode": "fixed", "fixedColor": "#8ab8ff"}},
                             overrides=[by_name("Wind speed", ("unit", "velocitykmh")),
                                        by_name("Wind gust", ("unit", "velocitykmh")),
