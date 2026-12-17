@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 (Unreleased)
+## 1.4.0 (2026-12-16)
 
 First public release.
 
@@ -8,4 +8,5 @@ First public release.
 - Data Commons topic browser and measure search, with availability checks for the chosen place.
 - Place picker with geocoder search and a map for location-based editors.
 - Health check no longer requires an API key; it warns when the Data Commons key is missing.
-- Weather Desk and Weather Station example dashboards.
+- Weather Desk and Weather Station example dashboards, built from standard Grafana panels and provisioned by `docker compose up`. They use whichever Open Observatory datasource is installed.
+- Requests from the generic and CKAN connectors to private and internal addresses are blocked unless `OPENOBSERVATORY_ALLOW_PRIVATE_NETWORKS=true`.
